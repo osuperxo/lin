@@ -19,7 +19,7 @@ body{
   margin:0 auto;
   -webkit-font-smoothing:antialiased;
 }
-.page{display:none;padding:16px}
+.page{display:none;padding:16px;max-width:430px;margin:0 auto;width:100%}
 .page.active{display:block}
 
 /* ===== 通用 ===== */
@@ -142,23 +142,43 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .bal-row.big{font-size:15px;margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.25)}
 .bal-row.big b{font-size:24px;font-weight:700;color:#fff}
 
-/* ===== 日历（独立页） ===== */
+/* ===== 日历（独立页，iPhone 16 适配） ===== */
+#page-calendar .topbar{
+  max-width:430px;
+  margin:0 auto 16px;
+  padding:0 16px;
+}
 .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .cal-head b{font-size:16px}
 .cal-nav{background:#f0f2f5;border:none;border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;font-family:inherit}
-.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-grid{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:2px;
+  text-align:center;
+  width:100%;
+}
 .cal-wd{font-size:11px;color:#9aa3b2;padding:4px 0;font-weight:500}
 .cal-day{
-  aspect-ratio:1;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;
-  font-size:13px;border-radius:8px;color:#1a1a1a;cursor:pointer;
-  position:relative;gap:2px;
+  aspect-ratio:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  font-size:12px;
+  border-radius:8px;
+  color:#1a1a1a;
+  cursor:pointer;
+  position:relative;
+  gap:1px;
+  min-width:0;
+  overflow:hidden;
 }
 .cal-day.empty{color:transparent;pointer-events:none}
 .cal-day.has-rec{color:#dc2626;font-weight:700}
 .cal-day.today{box-shadow:inset 0 0 0 1.5px #2563eb}
-.cal-dots{display:flex;gap:2px;height:5px;align-items:center}
-.cal-dot{width:4px;height:4px;border-radius:50%;flex:0 0 auto}
+.cal-dots{display:flex;gap:1px;height:4px;align-items:center;justify-content:center}
+.cal-dot{width:3px;height:3px;border-radius:50%;flex:0 0 auto}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
 
 /* ===== 账本管理 ===== */
