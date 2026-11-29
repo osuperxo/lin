@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#2563eb">
-<title>时账本</title>
+<title>工程账目</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -59,13 +59,20 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 /* ===== 账本列表 ===== */
 .ledger-item{
   display:flex;align-items:center;justify-content:space-between;
-  background:#fff;border-radius:14px;padding:18px 16px;margin-bottom:12px;
-  box-shadow:0 1px 4px rgba(20,30,50,.05);cursor:pointer;
+  background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;
+  box-shadow:0 1px 4px rgba(20,30,50,.05);
 }
-.ledger-item:active{transform:scale(.99)}
 .ledger-item .ln{font-size:17px;font-weight:600}
 .ledger-item .lm{font-size:12px;color:#8a94a6;margin-top:3px}
 .ledger-item .arrow{color:#c0c8d4;font-size:20px}
+.ledger-main{flex:1;min-width:0;cursor:pointer}
+.ledger-actions{display:flex;gap:6px;margin-left:10px;flex:0 0 auto}
+.ledger-actions button{
+  background:#f0f2f5;border:none;border-radius:8px;padding:6px 10px;
+  font-size:13px;font-family:inherit;cursor:pointer;color:#555;
+}
+.ledger-actions button:active{opacity:.8}
+.ledger-actions .del{color:#dc2626;background:#fef2f2}
 
 /* ===== 主界面 ===== */
 .main-head{
@@ -83,9 +90,9 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .pie-center b{font-size:18px;color:#1a1a1a;line-height:1.1}
 .pie-center span{font-size:10px;color:#8a94a6}
 
-/* 图例单列 */
+/* 图例单列自适应高度 */
 .legend{
-  flex:1;min-width:0;max-height:150px;overflow-y:auto;
+  flex:1;min-width:0;
   display:flex;
   flex-direction:column;
   gap:2px;
@@ -120,8 +127,8 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .rec-line .rname{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rec-line .rval{color:#f59e0b;margin-right:6px;font-size:13px;white-space:nowrap}
 .rec-line .radv{color:#16a34a;font-size:13px;white-space:nowrap;text-align:right}
-.rec-line.income .rval{color:#15803d}
-.rec-line.income .rname{color:#15803d;font-weight:600}
+.rec-line.income .rval{color:#dc2626}
+.rec-line.income .rname{color:#dc2626;font-weight:600}
 .rec-line .del-x{color:#c0c8d4;background:none;border:none;font-size:16px;padding:0 0 0 6px;cursor:pointer;line-height:1}
 
 .sum-bar{
@@ -180,7 +187,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px;vertical-align:middle}
 .cal-legend{display:flex;gap:12px;justify-content:center;margin-top:10px;font-size:11px;color:#6b7280}
 
-/* ===== 账本管理 ===== */
+/* ===== 弹窗 ===== */
 .modal-bg{
   position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;
   align-items:center;justify-content:center;z-index:1000;padding:24px;
@@ -205,7 +212,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 <!-- ==================== 账本列表页 ==================== -->
 <div id="page-ledgers" class="page active">
   <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 4px 18px">
-    <h1 style="font-size:22px;margin:0;font-weight:700">时账本</h1>
+    <h1 style="font-size:22px;margin:0;font-weight:700">工程账目</h1>
     <button class="btn-sm blue" onclick="openLedgerModal()">+ 新建账本</button>
   </div>
   <div id="ledger-list"></div>
@@ -258,7 +265,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <div id="input-area">
       <div class="row">
         <select id="worker-select-hours"></select>
-        <input type="text" id="hours-input" placeholder="工时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
+        <input type="text" id="hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
         <button class="btn-sm" onclick="addHoursRecord()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
       </div>
 
@@ -373,7 +380,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 
 <script>
 /* ==================== 全局状态 ==================== */
-var DB_NAME = 'shizhangben';
+var DB_NAME = 'gongchengzhangmu';
 var DB_VERSION = 1;
 var db = null;
 var currentLedger = null;
@@ -526,10 +533,16 @@ function renderLedgerList() {
     var html = '';
     for (var i = 0; i < list.length; i++) {
       var l = list[i];
-      html += '<div class="ledger-item" onclick="enterLedger(\'' + l.id + '\')">' +
-        '<div><div class="ln">' + escapeHtml(l.name) + '</div>' +
-        '<div class="lm">创建于 ' + (l.createdAt ? new Date(l.createdAt).toLocaleDateString('zh-CN') : '—') + '</div></div>' +
-        '<span class="arrow">›</span></div>';
+      html += '<div class="ledger-item">' +
+        '<div class="ledger-main" onclick="enterLedger(\'' + l.id + '\')">' +
+          '<div class="ln">' + escapeHtml(l.name) + '</div>' +
+          '<div class="lm">创建于 ' + (l.createdAt ? new Date(l.createdAt).toLocaleDateString('zh-CN') : '—') + '</div>' +
+        '</div>' +
+        '<div class="ledger-actions">' +
+          '<button onclick="event.stopPropagation();copyLedger(\'' + l.id + '\')">复制</button>' +
+          '<button class="del" onclick="event.stopPropagation();deleteLedger(\'' + l.id + '\')">删除</button>' +
+        '</div>' +
+      '</div>';
     }
     box.innerHTML = html;
   });
@@ -565,6 +578,100 @@ function enterLedger(id) {
     }
     if (!currentLedger) { toast('账本不存在'); return; }
     go('main');
+  });
+}
+
+function deleteLedger(id) {
+  idbGetAll('ledgers').then(function (list) {
+    var ledger = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { ledger = list[i]; break; }
+    }
+    if (!ledger) { toast('账本不存在'); return; }
+    if (!confirm('确定删除账本「' + ledger.name + '」吗？\n该账本下的所有工人和日记录将一并删除，不可恢复。')) return;
+
+    Promise.all([
+      idbGetAll('workers', 'ledgerId', id),
+      idbGetAll('dayRecords', 'ledgerId', id)
+    ]).then(function (res) {
+      var tasks = [];
+      for (var i = 0; i < res[0].length; i++) tasks.push(idbDelete('workers', res[0][i].id));
+      for (var j = 0; j < res[1].length; j++) tasks.push(idbDelete('dayRecords', res[1][j].id));
+      tasks.push(idbDelete('ledgers', id));
+      return Promise.all(tasks);
+    }).then(function () {
+      toast('账本「' + ledger.name + '」已删除');
+      renderLedgerList();
+    });
+  });
+}
+
+function copyLedger(id) {
+  idbGetAll('ledgers').then(function (list) {
+    var ledger = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { ledger = list[i]; break; }
+    }
+    if (!ledger) { toast('账本不存在'); return; }
+
+    var newLedgerId = uid();
+    idbPut('ledgers', {
+      id: newLedgerId,
+      name: ledger.name + '（副本）',
+      createdAt: Date.now()
+    }).then(function () {
+      return Promise.all([
+        idbGetAll('workers', 'ledgerId', id),
+        idbGetAll('dayRecords', 'ledgerId', id)
+      ]);
+    }).then(function (res) {
+      var workers = res[0];
+      var records = res[1];
+      var wMap = {};
+      var promises = [];
+
+      for (var i = 0; i < workers.length; i++) {
+        var oldW = workers[i];
+        var newWId = uid();
+        wMap[oldW.id] = newWId;
+        promises.push(idbPut('workers', {
+          id: newWId,
+          ledgerId: newLedgerId,
+          name: oldW.name,
+          hourlyRate: oldW.hourlyRate,
+          color: oldW.color
+        }));
+      }
+
+      for (var j = 0; j < records.length; j++) {
+        var oldR = records[j];
+        var newItems = [];
+        var items = oldR.items || [];
+        for (var k = 0; k < items.length; k++) {
+          var oldIt = items[k];
+          if (wMap[oldIt.workerId]) {
+            newItems.push({
+              workerId: wMap[oldIt.workerId],
+              hours: oldIt.hours,
+              wage: oldIt.wage,
+              advance: oldIt.advance
+            });
+          }
+        }
+        promises.push(idbPut('dayRecords', {
+          id: uid(),
+          ledgerId: newLedgerId,
+          date: oldR.date,
+          progressIncome: oldR.progressIncome,
+          items: newItems
+        }));
+      }
+
+      return Promise.all(promises);
+    }).then(function () {
+      toast('账本「' + ledger.name + '」已复制');
+      renderLedgerList();
+    });
   });
 }
 
@@ -661,17 +768,29 @@ function renderPie(workers, records) {
     }
   }
 
-  var labels = [], data = [], colors = [], workerIds = [], total = 0;
+  var combined = [];
   for (var k = 0; k < workers.length; k++) {
     var w = workers[k];
     var h = totals[w.id] || 0;
     if (h > 0) {
-      labels.push(w.name);
-      data.push(h);
-      colors.push(w.color);
-      workerIds.push(w.id);
-      total += h;
+      combined.push({
+        name: w.name,
+        hours: h,
+        color: w.color,
+        workerId: w.id
+      });
     }
+  }
+
+  combined.sort(function (a, b) { return b.hours - a.hours; });
+
+  var labels = [], data = [], colors = [], workerIds = [], total = 0;
+  for (var m = 0; m < combined.length; m++) {
+    labels.push(combined[m].name);
+    data.push(combined[m].hours);
+    colors.push(combined[m].color);
+    workerIds.push(combined[m].workerId);
+    total += combined[m].hours;
   }
 
   document.getElementById('pie-total').textContent = num(total);
@@ -707,7 +826,7 @@ function renderPie(workers, records) {
           callbacks: {
             label: function (ctx) {
               var pct = total > 0 ? (ctx.parsed / total * 100) : 0;
-              return ctx.label + '：' + num(ctx.parsed) + ' 工时（' + pct.toFixed(1) + '%）';
+              return ctx.label + '：' + num(ctx.parsed) + ' 小时（' + pct.toFixed(1) + '%）';
             }
           }
         }
@@ -716,13 +835,13 @@ function renderPie(workers, records) {
   });
 
   var legendHtml = '';
-  for (var m = 0; m < labels.length; m++) {
-    var pct = total > 0 ? (data[m] / total * 100).toFixed(1) : '0.0';
+  for (var n = 0; n < labels.length; n++) {
+    var pct = total > 0 ? (data[n] / total * 100).toFixed(1) : '0.0';
     legendHtml += '<div class="legend-item">' +
-      '<span class="legend-dot" style="background:' + colors[m] + '"></span>' +
-      '<span class="legend-name" onclick="openWorkerDetail(\'' + workerIds[m] + '\')">' + escapeHtml(labels[m]) + '</span>' +
+      '<span class="legend-dot" style="background:' + colors[n] + '"></span>' +
+      '<span class="legend-name" onclick="openWorkerDetail(\'' + workerIds[n] + '\')">' + escapeHtml(labels[n]) + '</span>' +
       '<span class="legend-pct">' + pct + '%</span>' +
-      '<button class="legend-edit" onclick="openEditRateModal(\'' + workerIds[m] + '\')">⚙</button>' +
+      '<button class="legend-edit" onclick="openEditRateModal(\'' + workerIds[n] + '\')">⚙</button>' +
       '</div>';
   }
   document.getElementById('legend').innerHTML = legendHtml;
@@ -775,14 +894,14 @@ function openWorkerDetail(workerId) {
         html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
           '<span style="color:#6b7280">' + d.date + '</span>' +
           '<span>' +
-            (d.hours > 0 ? '<span style="color:#f59e0b;margin-right:12px">' + d.hours + ' 工时</span>' : '') +
+            (d.hours > 0 ? '<span style="color:#f59e0b;margin-right:12px">' + d.hours + '&nbsp;&nbsp;小时</span>' : '') +
             (d.advance > 0 ? '<span style="color:#16a34a">借 ' + d.advance + '</span>' : '') +
           '</span>' +
           '</div>';
       }
       html += '<div style="display:flex;justify-content:space-between;padding:10px 0;font-size:14px;font-weight:600;border-top:1px dashed #e5e9f0;margin-top:4px">' +
         '<span>合计</span>' +
-        '<span><span style="color:#f59e0b;margin-right:12px">' + num(totalH) + ' 工时</span>' +
+        '<span><span style="color:#f59e0b;margin-right:12px">' + num(totalH) + '&nbsp;&nbsp;小时</span>' +
         '<span style="color:#16a34a">借 ' + num(totalA) + '</span></span>' +
         '</div>';
     }
@@ -868,7 +987,13 @@ function openSettleModal() {
 
     var stat = {};
     for (var i = 0; i < workers.length; i++) {
-      stat[workers[i].id] = { name: workers[i].name, hours: 0, wage: 0, advance: 0 };
+      stat[workers[i].id] = {
+        name: workers[i].name,
+        hours: 0,
+        wage: 0,
+        advance: 0,
+        color: workers[i].color
+      };
     }
     for (var j = 0; j < records.length; j++) {
       var items = records[j].items || [];
@@ -883,7 +1008,7 @@ function openSettleModal() {
     }
 
     var list = Object.keys(stat).map(function (id) { return stat[id]; });
-    list.sort(function (a, b) { return (b.wage - b.advance) - (a.wage - a.advance); });
+    list.sort(function (a, b) { return b.hours - a.hours; });
 
     var html = '';
     if (list.length === 0) {
@@ -892,15 +1017,16 @@ function openSettleModal() {
       for (var m = 0; m < list.length; m++) {
         var p = list[m];
         var settle = num(p.wage - p.advance);
-        html += '<div style="padding:10px 0;border-bottom:1px solid #f7f8fa">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center">' +
+        var color = p.color || '#c0c8d4';
+        html += '<div style="padding:10px 0 10px 8px;border-bottom:1px solid #f7f8fa;border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.06) + ';border-radius:6px;margin-bottom:4px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
             '<b style="font-size:15px">' + escapeHtml(p.name) + '</b>' +
-            '<b style="font-size:17px;color:' + (settle >= 0 ? '#16a34a' : '#dc2626') + '">' + num(settle) + ' 元</b>' +
+            '<b style="font-size:15px;color:#dc2626">' + num(settle) + ' 元</b>' +
           '</div>' +
           '<div style="display:flex;gap:16px;font-size:13px;color:#8a94a6;margin-top:4px">' +
-            '<span>工时 ' + num(p.hours) + '</span>' +
+            '<span>小时 <span style="color:#f59e0b;font-weight:600">' + num(p.hours) + '</span></span>' +
             '<span>工资 ' + num(p.wage) + '</span>' +
-            '<span>借支 ' + num(p.advance) + '</span>' +
+            '<span>借支 <span style="color:#16a34a;font-weight:600">' + num(p.advance) + '</span></span>' +
           '</div>' +
           '</div>';
       }
@@ -953,7 +1079,7 @@ function renderDayList() {
         advSum += num(it.advance);
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname">' + escapeHtml(wname) + '</span>' +
-          '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '工时' : '') + '</span>' +
+          '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '&nbsp;&nbsp;小时' : '') + '</span>' +
           (showDetail && it.advance ? '<span class="radv">借' + num(it.advance) + '</span>' : '') +
           (showDetail ? '<button class="del-x" onclick="deleteItem(\'' + rec.id + '\',\'' + it.workerId + '\')">×</button>' : '<span style="width:16px"></span>') +
           '</div>';
@@ -966,7 +1092,7 @@ function renderDayList() {
       }
 
       if (showDetail && rec.progressIncome) {
-        html += '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #15803d;background:rgba(21,128,61,.08);padding-left:8px">' +
+        html += '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
           '<span class="rname">进度款收入</span>' +
           '<span class="rval">+' + num(rec.progressIncome) + ' 元</span>' +
           '<button class="del-x" onclick="deleteIncome(\'' + rec.id + '\')">×</button>' +
@@ -1284,14 +1410,14 @@ function exportAllLedgers() {
       workers: res[1],
       dayRecords: res[2],
       exportedAt: new Date().toISOString(),
-      app: '时账本',
+      app: '工程账目',
       type: 'all'
     };
     var json = JSON.stringify(data, null, 2);
     var blob = new Blob([json], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = '时账本_全部账本_' + todayStr() + '.json';
+    a.download = '工程账目_全部账本_' + todayStr() + '.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
