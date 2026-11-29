@@ -73,24 +73,22 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 }
 .main-head h1{font-size:20px;margin:0;font-weight:700}
 
-.pie-wrap{display:flex;gap:12px;align-items:center}
-.pie-box{flex:0 0 150px;height:150px;position:relative}
+.pie-wrap{display:flex;gap:10px;align-items:center}
+.pie-box{flex:0 0 120px;height:120px;position:relative}
 .pie-box canvas{width:100%!important;height:100%!important}
 .pie-center{
   position:absolute;inset:0;display:flex;flex-direction:column;
   align-items:center;justify-content:center;pointer-events:none;
 }
-.pie-center b{font-size:20px;color:#1a1a1a;line-height:1.1}
-.pie-center span{font-size:11px;color:#8a94a6}
+.pie-center b{font-size:18px;color:#1a1a1a;line-height:1.1}
+.pie-center span{font-size:10px;color:#8a94a6}
 
-/* 两列图例 */
+/* 图例单列 */
 .legend{
   flex:1;min-width:0;max-height:150px;overflow-y:auto;
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  column-gap:10px;
-  row-gap:2px;
-  align-content:start;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
 }
 .legend-item{
   display:flex;align-items:center;gap:6px;
@@ -98,13 +96,16 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   min-width:0;
 }
 .legend-dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
-.legend-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.legend-name{
+  flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  cursor:pointer;min-width:0;
+}
 .legend-name:active{color:#2563eb}
-.legend-pct{color:#6b7280;font-size:12px;font-weight:500;white-space:nowrap}
-.legend-edit{background:none;border:none;padding:0 0 0 2px;cursor:pointer;font-size:13px;color:#c0c8d4;line-height:1}
+.legend-pct{color:#6b7280;font-size:12px;font-weight:500;white-space:nowrap;flex:0 0 auto}
+.legend-edit{background:none;border:none;padding:0 0 0 2px;cursor:pointer;font-size:13px;color:#c0c8d4;line-height:1;flex:0 0 auto}
 .legend-edit:active{color:#2563eb}
 
-/* ===== 当日明细（两列网格 + 工人色条） ===== */
+/* ===== 当日明细 ===== */
 #day-list{
   display:grid;
   grid-template-columns:1fr 1fr;
@@ -123,7 +124,6 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .rec-line.income .rname{color:#15803d;font-weight:600}
 .rec-line .del-x{color:#c0c8d4;background:none;border:none;font-size:16px;padding:0 0 0 6px;cursor:pointer;line-height:1}
 
-/* 借支合计：红色浅底，横跨两列 */
 .sum-bar{
   display:flex;justify-content:space-between;padding:8px 10px;margin-top:4px;
   font-size:14px;color:#6b7280;border-radius:8px;
@@ -142,23 +142,21 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .bal-row.big{font-size:15px;margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.25)}
 .bal-row.big b{font-size:24px;font-weight:700;color:#fff}
 
-/* ===== 日历（独立页，iPhone 16 适配） ===== */
-#page-calendar .topbar{
-  max-width:430px;
-  margin:0 auto 16px;
-  padding:0 16px;
-}
-.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-.cal-head b{font-size:16px}
-.cal-nav{background:#f0f2f5;border:none;border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer;font-family:inherit}
+/* ===== 日历（iPhone 16 适配） ===== */
+#page-calendar{padding:12px}
+#page-calendar .topbar{max-width:430px;margin:0 auto 10px;padding:0 4px}
+#page-calendar .card{padding:12px;margin-bottom:10px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-head b{font-size:15px}
+.cal-nav{background:#f0f2f5;border:none;border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;font-family:inherit}
 .cal-grid{
   display:grid;
   grid-template-columns:repeat(7,1fr);
-  gap:2px;
+  gap:0;
   text-align:center;
   width:100%;
 }
-.cal-wd{font-size:11px;color:#9aa3b2;padding:4px 0;font-weight:500}
+.cal-wd{font-size:11px;color:#9aa3b2;padding:3px 0;font-weight:500}
 .cal-day{
   aspect-ratio:1;
   display:flex;
@@ -166,7 +164,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   align-items:center;
   justify-content:center;
   font-size:12px;
-  border-radius:8px;
+  border-radius:6px;
   color:#1a1a1a;
   cursor:pointer;
   position:relative;
@@ -179,7 +177,8 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .cal-day.today{box-shadow:inset 0 0 0 1.5px #2563eb}
 .cal-dots{display:flex;gap:1px;height:4px;align-items:center;justify-content:center}
 .cal-dot{width:3px;height:3px;border-radius:50%;flex:0 0 auto}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px;vertical-align:middle}
+.cal-legend{display:flex;gap:12px;justify-content:center;margin-top:10px;font-size:11px;color:#6b7280}
 
 /* ===== 账本管理 ===== */
 .modal-bg{
@@ -225,7 +224,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <button class="back" onclick="openWorkerModal()" style="font-size:15px">+ 工人</button>
   </div>
 
-  <!-- 模块1：饼图 + 两列图例 + 查看应结入口 -->
+  <!-- 模块1：饼图 + 单列图例 + 查看应结入口 -->
   <div class="card">
     <div class="card-title">
       <span>工时分布</span>
@@ -257,21 +256,18 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <div style="margin-bottom:8px" id="day-list"></div>
 
     <div id="input-area">
-      <!-- 记工时 -->
       <div class="row">
         <select id="worker-select-hours"></select>
         <input type="text" id="hours-input" placeholder="工时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
         <button class="btn-sm" onclick="addHoursRecord()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
       </div>
 
-      <!-- 记借支 -->
       <div class="row">
         <select id="worker-select-adv"></select>
         <input type="text" id="adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
         <button class="btn-sm" onclick="addAdvanceRecord()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
       </div>
 
-      <!-- 记进度款 -->
       <div class="row">
         <input type="text" id="income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
         <button class="btn-sm" onclick="addIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
@@ -302,7 +298,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
       <button class="cal-nav" onclick="calShift(1)">›</button>
     </div>
     <div class="cal-grid" id="cal-grid"></div>
-    <div style="display:flex;gap:16px;justify-content:center;margin-top:14px;font-size:12px;color:#6b7280">
+    <div class="cal-legend">
       <span><span class="dot" style="background:#f59e0b"></span> 工时</span>
       <span><span class="dot" style="background:#16a34a"></span> 借支</span>
       <span><span class="dot" style="background:#dc2626"></span> 进度款</span>
@@ -651,7 +647,7 @@ function createWorker() {
   });
 }
 
-/* ==================== 模块1：饼图 + 两列图例 + 应结入口 ==================== */
+/* ==================== 模块1：饼图 + 单列图例 + 应结入口 ==================== */
 var pieChart = null;
 
 function renderPie(workers, records) {
