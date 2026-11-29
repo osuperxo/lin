@@ -1269,7 +1269,7 @@ function renderDayList() {
           advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\')" style="cursor:pointer">' + (it.advance ? '借' + num(it.advance) : '＋借支') + '</span>';
         } else {
           hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '&nbsp;&nbsp;小时' : '') + '</span>';
-          advHtml = '<span class="radv">' + (it.advance ? '借' + num(it.advance) : '') + '</span>';
+          advHtml = '';
         }
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname">' + escapeHtml(wname) + '</span>' +
