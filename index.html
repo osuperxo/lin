@@ -226,6 +226,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   <div class="card" style="margin-top:20px">
     <button class="btn-primary" style="background:#fff;color:#2563eb;border:1px solid #dbe4f0" onclick="exportAllLedgers()">📦 导出全部账本备份</button>
     <button class="btn-primary" style="background:#fff;color:#6b7280;border:1px solid #e5e9f0;margin-top:10px" onclick="importAllLedgers()">📥 从备份恢复全部账本</button>
+    <button class="btn-primary" style="background:#fff;color:#6b7280;border:1px solid #e5e9f0;margin-top:10px" onclick="restoreSnapshot()">⏪ 从最近快照恢复</button>
   </div>
 </div>
 
@@ -478,7 +479,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 <script>
 /* ==================== 全局状态 ==================== */
 var DB_NAME = 'gongchengzhangmu';
-var DB_VERSION = 1;
+var DB_VERSION = 2;
 var db = null;
 var currentLedger = null;
 var calYear, calMonth;
@@ -521,6 +522,9 @@ function openDB() {
         var ds = d.createObjectStore('dayRecords', { keyPath: 'id' });
         ds.createIndex('ledgerId', 'ledgerId', { unique: false });
         ds.createIndex('ledger_date', ['ledgerId', 'date'], { unique: true });
+      }
+      if (!d.objectStoreNames.contains('snapshots')) {
+        d.createObjectStore('snapshots', { keyPath: 'id' });
       }
     };
     req.onsuccess = function (e) { db = e.target.result; resolve(db); };
@@ -2075,9 +2079,91 @@ function handleImport(evt) {
   reader.readAsText(file);
 }
 
+/* ==================== 自动快照备份 ==================== */
+var SNAPSHOT_MAX = 20;
+
+function autoSnapshot() {
+  Promise.all([
+    idbGetAll('ledgers'),
+    idbGetAll('workers'),
+    idbGetAll('dayRecords')
+  ]).then(function (res) {
+    var ledgers = res[0];
+    // 没有数据时不备份，避免产生一堆空快照
+    if (ledgers.length === 0 && res[1].length === 0 && res[2].length === 0) {
+      return;
+    }
+    var snap = {
+      id: Date.now(),
+      at: new Date().toISOString(),
+      ledgers: ledgers,
+      workers: res[1],
+      dayRecords: res[2]
+    };
+    idbPut('snapshots', snap).then(function () {
+      pruneSnapshots();
+      console.log('[自动备份] 已生成快照，共 ' + ledgers.length + ' 个账本');
+    });
+  });
+}
+
+function pruneSnapshots() {
+  idbGetAll('snapshots').then(function (list) {
+    if (list.length <= SNAPSHOT_MAX) return;
+    list.sort(function (a, b) { return a.id - b.id; });
+    var toDelete = list.length - SNAPSHOT_MAX;
+    var tasks = [];
+    for (var i = 0; i < toDelete; i++) {
+      tasks.push(idbDelete('snapshots', list[i].id));
+    }
+    return Promise.all(tasks);
+  });
+}
+
+function restoreSnapshot() {
+  idbGetAll('snapshots').then(function (list) {
+    if (list.length === 0) { toast('还没有快照'); return; }
+    list.sort(function (a, b) { return b.id - a.id; });
+    var snap = list[0];
+    var atStr = snap.at ? new Date(snap.at).toLocaleString('zh-CN') : '未知时间';
+    if (!confirm('确定从 ' + atStr + ' 的快照恢复吗？\n当前数据将被快照内容覆盖。')) return;
+
+    // 清空三张业务表
+    var clear = function (store) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(store, 'readwrite');
+        var st = tx.objectStore(store);
+        var r = st.clear();
+        r.onsuccess = function () { resolve(); };
+        r.onerror = function () { reject(r.error); };
+      });
+    };
+
+    Promise.all([
+      clear('ledgers'),
+      clear('workers'),
+      clear('dayRecords')
+    ]).then(function () {
+      var tasks = [];
+      var ledgers = snap.ledgers || [];
+      var workers = snap.workers || [];
+      var dayRecords = snap.dayRecords || [];
+      for (var i = 0; i < ledgers.length; i++) tasks.push(idbPut('ledgers', ledgers[i]));
+      for (var j = 0; j < workers.length; j++) tasks.push(idbPut('workers', workers[j]));
+      for (var k = 0; k < dayRecords.length; k++) tasks.push(idbPut('dayRecords', dayRecords[k]));
+      return Promise.all(tasks);
+    }).then(function () {
+      toast('已从快照恢复');
+      currentLedger = null;
+      renderLedgerList();
+    });
+  });
+}
+
 /* ==================== 启动 ==================== */
 openDB().then(function () {
   renderLedgerList();
+  autoSnapshot();
 }).catch(function (err) {
   toast('数据库初始化失败：' + err.message);
 });
