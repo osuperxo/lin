@@ -104,6 +104,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   cursor:pointer;min-width:0;
 }
 .legend-name:active{color:#2563eb}
+.legend-hours{color:#f59e0b;font-size:12px;white-space:nowrap;flex:0 0 auto;margin-left:4px}
 .legend-pct{color:#6b7280;font-size:12px;font-weight:500;white-space:nowrap;flex:0 0 auto}
 .legend-edit{background:none;border:none;padding:0 0 0 2px;cursor:pointer;font-size:13px;color:#c0c8d4;line-height:1;flex:0 0 auto}
 .legend-edit:active{color:#2563eb}
@@ -138,12 +139,6 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .sum-bar b{color:#1a1a1a}
 .sum-bar .green b{color:#16a34a}
 .sum-bar .red b{color:#dc2626}
-
-.balance-card{background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff}
-.balance-card .card-title{color:rgba(255,255,255,.85);margin-bottom:10px}
-.bal-row{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;color:rgba(255,255,255,.85)}
-.bal-row.big{font-size:15px;margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.25)}
-.bal-row.big b{font-size:24px;font-weight:700;color:#fff}
 
 /* ===== 日历（iPhone 16 适配） ===== */
 #page-calendar{padding:12px}
@@ -181,7 +176,22 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .cal-dots{display:flex;gap:1px;height:4px;align-items:center;justify-content:center}
 .cal-dot{width:3px;height:3px;border-radius:50%;flex:0 0 auto}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px;vertical-align:middle}
-.cal-legend{display:flex;gap:12px;justify-content:center;margin-top:10px;font-size:11px;color:#6b7280}
+.cal-legend{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.cal-entry{
+  display:flex;align-items:center;gap:5px;
+  background:#f7f8fa;border:none;border-radius:8px;
+  padding:9px 14px;font-size:13px;font-family:inherit;
+  color:#374151;cursor:pointer;
+}
+.cal-entry:active{background:#e5e9f0}
+
+/* ===== 统计卡片 ===== */
+.stat-box{display:flex;gap:10px}
+.stat-box > div{
+  flex:1;text-align:center;border-radius:10px;padding:14px 6px;
+}
+.stat-box b{display:block;font-size:20px;font-weight:700;line-height:1.2}
+.stat-box span{font-size:12px;color:#8a94a6}
 
 /* ===== 弹窗 ===== */
 .modal-bg{
@@ -245,7 +255,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     </div>
   </div>
 
-  <!-- 模块2：今日明细 + 输入区 -->
+  <!-- 模块2：今日明细 -->
   <div class="card">
     <div class="card-title">
       <span>今日明细</span>
@@ -257,32 +267,28 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     </div>
 
     <div style="margin-bottom:8px" id="day-list"></div>
-
-    <div id="input-area">
-      <div class="row">
-        <select id="worker-select-hours"></select>
-        <input type="text" id="hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
-        <button class="btn-sm" onclick="addHoursRecord()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
-      </div>
-
-      <div class="row">
-        <select id="worker-select-adv"></select>
-        <input type="text" id="adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
-        <button class="btn-sm" onclick="addAdvanceRecord()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
-      </div>
-
-      <div class="row">
-        <input type="text" id="income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
-        <button class="btn-sm" onclick="addIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
-      </div>
-    </div>
   </div>
 
-  <div class="card balance-card" id="balance-card">
-    <div class="card-title">账本实时余额</div>
-    <div class="bal-row"><span>进度款总收入</span><span id="bal-income">0 元</span></div>
-    <div class="bal-row"><span>− 总借支</span><span id="bal-advance">0 元</span></div>
-    <div class="bal-row big"><span>剩余金额</span><b id="bal-remain">0 元</b></div>
+  <!-- 模块3：记录（独立卡片） -->
+  <div class="card" id="input-area">
+    <div class="card-title">记录</div>
+
+    <div class="row">
+      <select id="worker-select-hours"></select>
+      <input type="text" id="hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
+      <button class="btn-sm" onclick="addHoursRecord()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
+    </div>
+
+    <div class="row">
+      <select id="worker-select-adv"></select>
+      <input type="text" id="adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
+      <button class="btn-sm" onclick="addAdvanceRecord()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
+    </div>
+
+    <div class="row">
+      <input type="text" id="income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
+      <button class="btn-sm" onclick="addIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
+    </div>
   </div>
 </div>
 
@@ -302,14 +308,20 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     </div>
     <div class="cal-grid" id="cal-grid"></div>
     <div class="cal-legend">
-      <span><span class="dot" style="background:#f59e0b"></span> 工时</span>
-      <span><span class="dot" style="background:#16a34a"></span> 借支</span>
-      <span><span class="dot" style="background:#dc2626"></span> 进度款</span>
+      <button class="cal-entry" onclick="go('stat-hours')">
+        <span class="dot" style="background:#f59e0b"></span> 工时
+      </button>
+      <button class="cal-entry" onclick="go('stat-advance')">
+        <span class="dot" style="background:#16a34a"></span> 借支
+      </button>
+      <button class="cal-entry" onclick="go('stat-income')">
+        <span class="dot" style="background:#dc2626"></span> 进度款
+      </button>
     </div>
   </div>
 </div>
 
-<!-- ==================== 日期详情页（独立界面） ==================== -->
+<!-- ==================== 日期详情页 ==================== -->
 <div id="page-daydetail" class="page">
   <div class="topbar">
     <button class="back" onclick="go('main')">‹ 返回</button>
@@ -322,6 +334,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   </div>
 
   <div class="card" id="dd-input-area" style="display:none">
+    <div class="card-title">记录</div>
     <div class="row">
       <select id="dd-worker-select-hours"></select>
       <input type="text" id="dd-hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
@@ -337,6 +350,39 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
       <button class="btn-sm" onclick="ddAddIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
     </div>
   </div>
+</div>
+
+<!-- ==================== 工时统计页 ==================== -->
+<div id="page-stat-hours" class="page">
+  <div class="topbar">
+    <button class="back" onclick="go('calendar')">‹ 返回</button>
+    <span class="pagetitle">工时统计</span>
+    <span style="width:50px"></span>
+  </div>
+  <div class="card" id="stat-hours-stats"></div>
+  <div class="card" id="stat-hours-list"></div>
+</div>
+
+<!-- ==================== 借支统计页 ==================== -->
+<div id="page-stat-advance" class="page">
+  <div class="topbar">
+    <button class="back" onclick="go('calendar')">‹ 返回</button>
+    <span class="pagetitle">借支统计</span>
+    <span style="width:50px"></span>
+  </div>
+  <div class="card" id="stat-advance-stats"></div>
+  <div class="card" id="stat-advance-list"></div>
+</div>
+
+<!-- ==================== 进度款统计页 ==================== -->
+<div id="page-stat-income" class="page">
+  <div class="topbar">
+    <button class="back" onclick="go('calendar')">‹ 返回</button>
+    <span class="pagetitle">进度款统计</span>
+    <span style="width:50px"></span>
+  </div>
+  <div class="card" id="stat-income-stats"></div>
+  <div class="card" id="stat-income-list"></div>
 </div>
 
 <!-- ==================== 新建账本弹窗 ==================== -->
@@ -560,7 +606,6 @@ function toggleViewMode() {
   var btn = document.getElementById('view-toggle');
   btn.textContent = viewMode === 'record' ? '✏️' : '👁';
   document.getElementById('input-area').style.display = viewMode === 'record' ? 'block' : 'none';
-  document.getElementById('balance-card').style.display = viewMode === 'record' ? 'block' : 'none';
   renderDayList();
 }
 
@@ -582,6 +627,9 @@ function go(page) {
     if (!currentLedger) { go('ledgers'); return; }
     renderDayDetail();
   }
+  if (page === 'stat-hours') renderStatHours();
+  if (page === 'stat-advance') renderStatAdvance();
+  if (page === 'stat-income') renderStatIncome();
 }
 
 /* ==================== 账本列表（名称 + 齿轮菜单） ==================== */
@@ -815,7 +863,6 @@ function renderMain() {
   calMonth = now.getMonth();
 
   document.getElementById('input-area').style.display = viewMode === 'record' ? 'block' : 'none';
-  document.getElementById('balance-card').style.display = viewMode === 'record' ? 'block' : 'none';
   document.getElementById('view-toggle').textContent = viewMode === 'record' ? '✏️' : '👁';
 
   updateDateBtn();
@@ -832,7 +879,6 @@ function loadWorkersThenRenderAll() {
     renderWorkerSelects(workers);
     renderPie(workers, records);
     renderDayList();
-    renderBalance(records);
   });
 }
 
@@ -965,6 +1011,7 @@ function renderPie(workers, records) {
     legendHtml += '<div class="legend-item">' +
       '<span class="legend-dot" style="background:' + colors[n] + '"></span>' +
       '<span class="legend-name" onclick="openWorkerDetail(\'' + workerIds[n] + '\')">' + escapeHtml(labels[n]) + '</span>' +
+      '<span class="legend-hours">' + num(data[n]) + ' 小时</span>' +
       '<span class="legend-pct">' + pct + '%</span>' +
       '<button class="legend-edit" onclick="openEditRateModal(\'' + workerIds[n] + '\')">⚙</button>' +
       '</div>';
@@ -1096,7 +1143,7 @@ function saveWorkerRate() {
   });
 }
 
-/* ==================== 应结工资弹窗 ==================== */
+/* ==================== 应结工资弹窗（含汇总统计） ==================== */
 function openSettleModal() {
   if (!currentLedger) return;
   Promise.all([
@@ -1125,6 +1172,14 @@ function openSettleModal() {
     var list = Object.keys(stat).map(function (id) { return stat[id]; });
     list.sort(function (a, b) { return b.hours - a.hours; });
 
+    var sumHours = 0, sumWage = 0, sumAdvance = 0, sumSettle = 0;
+    for (var s = 0; s < list.length; s++) {
+      sumHours += list[s].hours;
+      sumWage += list[s].wage;
+      sumAdvance += list[s].advance;
+      sumSettle += (list[s].wage - list[s].advance);
+    }
+
     var html = '';
     if (list.length === 0) {
       html = '<div class="hint">还没有工人</div>';
@@ -1145,6 +1200,22 @@ function openSettleModal() {
           '</div>' +
           '</div>';
       }
+
+      html += '<div style="margin-top:8px;padding:12px 10px;background:#f7f8fa;border-radius:8px">' +
+        '<div style="font-size:14px;font-weight:600;margin-bottom:6px">合计统计</div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px;color:#6b7280;padding:3px 0">' +
+          '<span>总工时</span><span style="color:#f59e0b;font-weight:600">' + num(sumHours) + ' 小时</span>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px;color:#6b7280;padding:3px 0">' +
+          '<span>总工资</span><span>' + num(sumWage) + ' 元</span>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px;color:#6b7280;padding:3px 0">' +
+          '<span>总借支</span><span style="color:#16a34a;font-weight:600">' + num(sumAdvance) + ' 元</span>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;padding:6px 0 0;border-top:1px solid #e5e9f0;margin-top:4px">' +
+          '<span>应结工资合计</span><span style="color:#dc2626">' + num(sumSettle) + ' 元</span>' +
+        '</div>' +
+      '</div>';
     }
     document.getElementById('settle-body').innerHTML = html;
     document.getElementById('settle-modal').classList.add('show');
@@ -1217,7 +1288,7 @@ function renderDayList() {
   });
 }
 
-/* ==================== 日期详情页（独立界面） ==================== */
+/* ==================== 日期详情页 ==================== */
 function openDayDetail(dateStr, mode) {
   ddDate = dateStr;
   ddViewMode = mode || 'view';
@@ -1307,8 +1378,8 @@ function ddAddHours() {
         var found = false;
         for (var j = 0; j < rec.items.length; j++) {
           if (rec.items[j].workerId === workerId) {
-            rec.items[j].hours = num(hours);
-            rec.items[j].wage = wage;
+            rec.items[j].hours = num(rec.items[j].hours + hours);
+            rec.items[j].wage = num(rec.items[j].hours * worker.hourlyRate);
             found = true;
             break;
           }
@@ -1464,8 +1535,8 @@ function addHoursRecord() {
         var found = false;
         for (var j = 0; j < rec.items.length; j++) {
           if (rec.items[j].workerId === workerId) {
-            rec.items[j].hours = num(hours);
-            rec.items[j].wage = wage;
+            rec.items[j].hours = num(rec.items[j].hours + hours);
+            rec.items[j].wage = num(rec.items[j].hours * worker.hourlyRate);
             found = true;
             break;
           }
@@ -1474,7 +1545,6 @@ function addHoursRecord() {
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('hours-input').value = '';
           renderDayList();
-          renderBalanceAll();
           toast('已记录 ' + worker.name + ' 工时');
         });
       } else {
@@ -1484,7 +1554,6 @@ function addHoursRecord() {
         }).then(function () {
           document.getElementById('hours-input').value = '';
           renderDayList();
-          renderBalanceAll();
           toast('已记录 ' + worker.name + ' 工时');
         });
       }
@@ -1522,7 +1591,6 @@ function addAdvanceRecord() {
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('adv-input').value = '';
           renderDayList();
-          renderBalanceAll();
           toast('已记录 ' + worker.name + ' 借支');
         });
       } else {
@@ -1532,7 +1600,6 @@ function addAdvanceRecord() {
         }).then(function () {
           document.getElementById('adv-input').value = '';
           renderDayList();
-          renderBalanceAll();
           toast('已记录 ' + worker.name + ' 借支');
         });
       }
@@ -1552,7 +1619,6 @@ function addIncome() {
       idbPut('dayRecords', rec).then(function () {
         input.value = '';
         renderDayList();
-        renderBalanceAll();
         toast('已记录进度款 +' + num(val) + ' 元');
       });
     } else {
@@ -1561,7 +1627,6 @@ function addIncome() {
       }).then(function () {
         input.value = '';
         renderDayList();
-        renderBalanceAll();
         toast('已记录进度款 +' + num(val) + ' 元');
       });
     }
@@ -1575,9 +1640,9 @@ function deleteIncome(recId) {
       if (list[i].id === recId) {
         list[i].progressIncome = 0;
         if (!list[i].items || list[i].items.length === 0) {
-          idbDelete('dayRecords', recId).then(function () { renderDayList(); renderBalanceAll(); toast('已删除'); });
+          idbDelete('dayRecords', recId).then(function () { renderDayList(); toast('已删除'); });
         } else {
-          idbPut('dayRecords', list[i]).then(function () { renderDayList(); renderBalanceAll(); toast('已删除'); });
+          idbPut('dayRecords', list[i]).then(function () { renderDayList(); toast('已删除'); });
         }
         return;
       }
@@ -1597,9 +1662,9 @@ function deleteItem(recId, workerId) {
         }
         list[i].items = newItems;
         if (newItems.length === 0 && !list[i].progressIncome) {
-          idbDelete('dayRecords', recId).then(function () { renderDayList(); renderBalanceAll(); toast('已删除'); });
+          idbDelete('dayRecords', recId).then(function () { renderDayList(); toast('已删除'); });
         } else {
-          idbPut('dayRecords', list[i]).then(function () { renderDayList(); renderBalanceAll(); toast('已删除'); });
+          idbPut('dayRecords', list[i]).then(function () { renderDayList(); toast('已删除'); });
         }
         return;
       }
@@ -1607,25 +1672,117 @@ function deleteItem(recId, workerId) {
   });
 }
 
-/* ==================== 账本余额 ==================== */
-function renderBalanceAll() {
+/* ==================== 统计渲染函数 ==================== */
+function renderStatHours() {
+  if (!currentLedger) { go('ledgers'); return; }
   idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (records) {
-    renderBalance(records);
+    var byDate = {};
+    for (var i = 0; i < records.length; i++) {
+      var d = records[i].date;
+      var items = records[i].items || [];
+      var dayHours = 0;
+      for (var j = 0; j < items.length; j++) dayHours += num(items[j].hours);
+      if (dayHours > 0) byDate[d] = num((byDate[d] || 0) + dayHours);
+    }
+
+    var dates = Object.keys(byDate).sort().reverse();
+    var totalHours = 0;
+    for (var k = 0; k < dates.length; k++) totalHours += byDate[dates[k]];
+
+    document.getElementById('stat-hours-stats').innerHTML =
+      '<div class="card-title">工时统计</div>' +
+      '<div class="stat-box">' +
+        '<div style="background:#fef9e7"><b style="color:#f59e0b">' + dates.length + '</b><span>出工天数</span></div>' +
+        '<div style="background:#fef9e7"><b style="color:#f59e0b">' + num(totalHours) + '</b><span>总工时</span></div>' +
+      '</div>';
+
+    var listHtml = '<div class="card-title">每日明细</div>';
+    if (dates.length === 0) {
+      listHtml += '<div class="hint">暂无工时记录</div>';
+    } else {
+      for (var m = 0; m < dates.length; m++) {
+        listHtml += '<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
+          '<span style="color:#6b7280">' + dates[m] + '</span>' +
+          '<span style="color:#f59e0b;font-weight:600">' + num(byDate[dates[m]]) + ' 小时</span>' +
+          '</div>';
+      }
+    }
+    document.getElementById('stat-hours-list').innerHTML = listHtml;
   });
 }
 
-function renderBalance(records) {
-  var totalIncome = 0, totalAdvance = 0;
-  for (var i = 0; i < records.length; i++) {
-    totalIncome += num(records[i].progressIncome);
-    var items = records[i].items || [];
-    for (var j = 0; j < items.length; j++) {
-      totalAdvance += num(items[j].advance);
+function renderStatAdvance() {
+  if (!currentLedger) { go('ledgers'); return; }
+  idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (records) {
+    var byDate = {};
+    for (var i = 0; i < records.length; i++) {
+      var d = records[i].date;
+      var items = records[i].items || [];
+      var dayAdv = 0;
+      for (var j = 0; j < items.length; j++) dayAdv += num(items[j].advance);
+      if (dayAdv > 0) byDate[d] = num((byDate[d] || 0) + dayAdv);
     }
-  }
-  document.getElementById('bal-income').textContent = num(totalIncome) + ' 元';
-  document.getElementById('bal-advance').textContent = num(totalAdvance) + ' 元';
-  document.getElementById('bal-remain').textContent = num(totalIncome - totalAdvance) + ' 元';
+
+    var dates = Object.keys(byDate).sort().reverse();
+    var totalAdv = 0;
+    for (var k = 0; k < dates.length; k++) totalAdv += byDate[dates[k]];
+
+    document.getElementById('stat-advance-stats').innerHTML =
+      '<div class="card-title">借支统计</div>' +
+      '<div class="stat-box">' +
+        '<div style="background:#f0fdf4"><b style="color:#16a34a">' + dates.length + '</b><span>借支天数</span></div>' +
+        '<div style="background:#f0fdf4"><b style="color:#16a34a">' + num(totalAdv) + '</b><span>总借支(元)</span></div>' +
+      '</div>';
+
+    var listHtml = '<div class="card-title">每日明细</div>';
+    if (dates.length === 0) {
+      listHtml += '<div class="hint">暂无借支记录</div>';
+    } else {
+      for (var m = 0; m < dates.length; m++) {
+        listHtml += '<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
+          '<span style="color:#6b7280">' + dates[m] + '</span>' +
+          '<span style="color:#16a34a;font-weight:600">' + num(byDate[dates[m]]) + ' 元</span>' +
+          '</div>';
+      }
+    }
+    document.getElementById('stat-advance-list').innerHTML = listHtml;
+  });
+}
+
+function renderStatIncome() {
+  if (!currentLedger) { go('ledgers'); return; }
+  idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (records) {
+    var list = [];
+    for (var i = 0; i < records.length; i++) {
+      if (num(records[i].progressIncome) > 0) {
+        list.push({ date: records[i].date, amount: num(records[i].progressIncome) });
+      }
+    }
+    list.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+
+    var total = 0;
+    for (var j = 0; j < list.length; j++) total += list[j].amount;
+
+    document.getElementById('stat-income-stats').innerHTML =
+      '<div class="card-title">进度款统计</div>' +
+      '<div class="stat-box">' +
+        '<div style="background:#fef2f2"><b style="color:#dc2626">' + list.length + '</b><span>总笔数</span></div>' +
+        '<div style="background:#fef2f2"><b style="color:#dc2626">' + num(total) + '</b><span>总收入(元)</span></div>' +
+      '</div>';
+
+    var listHtml = '<div class="card-title">每日明细</div>';
+    if (list.length === 0) {
+      listHtml += '<div class="hint">暂无进度款记录</div>';
+    } else {
+      for (var k = 0; k < list.length; k++) {
+        listHtml += '<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
+          '<span style="color:#6b7280">' + list[k].date + '</span>' +
+          '<span style="color:#dc2626;font-weight:600">+' + list[k].amount + ' 元</span>' +
+          '</div>';
+      }
+    }
+    document.getElementById('stat-income-list').innerHTML = listHtml;
+  });
 }
 
 /* ==================== 日历页 ==================== */
