@@ -59,21 +59,16 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 /* ===== 账本列表 ===== */
 .ledger-item{
   display:flex;align-items:center;justify-content:space-between;
-  background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;
+  background:#fff;border-radius:14px;padding:18px 16px;margin-bottom:12px;
   box-shadow:0 1px 4px rgba(20,30,50,.05);
 }
 .ledger-item .ln{font-size:17px;font-weight:600}
-.ledger-item .lm{font-size:12px;color:#8a94a6;margin-top:3px}
-.ledger-item .arrow{color:#c0c8d4;font-size:20px}
 .ledger-main{flex:1;min-width:0;cursor:pointer}
-.ledger-actions{display:flex;gap:6px;margin-left:10px;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end}
-.ledger-actions button{
-  background:#f0f2f5;border:none;border-radius:8px;padding:6px 10px;
-  font-size:13px;font-family:inherit;cursor:pointer;color:#555;
+.ledger-settings{
+  background:none;border:none;font-size:20px;color:#c0c8d4;
+  padding:4px 8px;cursor:pointer;flex:0 0 auto;
 }
-.ledger-actions button:active{opacity:.8}
-.ledger-actions .del{color:#dc2626;background:#fef2f2}
-.ledger-actions .rename{color:#2563eb;background:#e8f0fe}
+.ledger-settings:active{color:#2563eb}
 
 /* ===== 主界面 ===== */
 .main-head{
@@ -356,6 +351,19 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   </div>
 </div>
 
+<!-- ==================== 账本操作菜单 ==================== -->
+<div class="modal-bg" id="ledger-menu-modal">
+  <div class="modal">
+    <h3 id="ledger-menu-title">账本操作</h3>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button class="btn-sm blue" onclick="menuRename()" style="padding:12px">重命名</button>
+      <button class="btn-sm gray" onclick="menuCopy()" style="padding:12px">复制账本</button>
+      <button class="btn-sm red" onclick="menuDelete()" style="padding:12px">删除账本</button>
+      <button class="btn-sm gray" onclick="closeLedgerMenu()" style="padding:12px">取消</button>
+    </div>
+  </div>
+</div>
+
 <!-- ==================== 重命名账本弹窗 ==================== -->
 <div class="modal-bg" id="rename-ledger-modal">
   <div class="modal">
@@ -433,6 +441,7 @@ var viewMode = 'view';
 var ddDate = null;
 var ddViewMode = 'view';
 var renamingLedgerId = null;
+var menuLedgerId = null;
 
 var COLORS = [
   '#2563eb', '#16a34a', '#dc2626', '#d97706', '#7c3aed',
@@ -575,7 +584,7 @@ function go(page) {
   }
 }
 
-/* ==================== 账本管理 ==================== */
+/* ==================== 账本列表（名称 + 齿轮菜单） ==================== */
 function renderLedgerList() {
   idbGetAll('ledgers').then(function (list) {
     list.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
@@ -590,13 +599,8 @@ function renderLedgerList() {
       html += '<div class="ledger-item">' +
         '<div class="ledger-main" onclick="enterLedger(\'' + l.id + '\')">' +
           '<div class="ln">' + escapeHtml(l.name) + '</div>' +
-          '<div class="lm">创建于 ' + (l.createdAt ? new Date(l.createdAt).toLocaleDateString('zh-CN') : '—') + '</div>' +
         '</div>' +
-        '<div class="ledger-actions">' +
-          '<button class="rename" onclick="event.stopPropagation();renameLedger(\'' + l.id + '\')">重命名</button>' +
-          '<button onclick="event.stopPropagation();copyLedger(\'' + l.id + '\')">复制</button>' +
-          '<button class="del" onclick="event.stopPropagation();deleteLedger(\'' + l.id + '\')">删除</button>' +
-        '</div>' +
+        '<button class="ledger-settings" onclick="event.stopPropagation();openLedgerMenu(\'' + l.id + '\')">⚙</button>' +
       '</div>';
     }
     box.innerHTML = html;
@@ -631,6 +635,43 @@ function enterLedger(id) {
     if (!currentLedger) { toast('账本不存在'); return; }
     go('main');
   });
+}
+
+/* ==================== 账本操作菜单 ==================== */
+function openLedgerMenu(id) {
+  idbGetAll('ledgers').then(function (list) {
+    var ledger = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { ledger = list[i]; break; }
+    }
+    if (!ledger) { toast('账本不存在'); return; }
+    menuLedgerId = id;
+    document.getElementById('ledger-menu-title').textContent = ledger.name;
+    document.getElementById('ledger-menu-modal').classList.add('show');
+  });
+}
+
+function closeLedgerMenu() {
+  document.getElementById('ledger-menu-modal').classList.remove('show');
+  menuLedgerId = null;
+}
+
+function menuRename() {
+  var id = menuLedgerId;
+  closeLedgerMenu();
+  renameLedger(id);
+}
+
+function menuCopy() {
+  var id = menuLedgerId;
+  closeLedgerMenu();
+  copyLedger(id);
+}
+
+function menuDelete() {
+  var id = menuLedgerId;
+  closeLedgerMenu();
+  deleteLedger(id);
 }
 
 /* ==================== 重命名账本 ==================== */
