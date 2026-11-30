@@ -244,29 +244,6 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   font-size:15px;opacity:0;transition:all .3s;pointer-events:none;z-index:2000;white-space:nowrap;
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
-
-/* ===== 内置数字键盘 ===== */
-.numpad{
-  position:fixed;left:0;right:0;bottom:0;z-index:2500;
-  background:#f0f2f5;border-top:1px solid #dfe3e8;
-  padding:10px 12px 14px;
-  display:none;
-  max-width:430px;margin:0 auto;
-}
-.numpad.show{display:block}
-.numpad-grid{
-  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
-}
-.numpad-key{
-  padding:14px 0;font-size:22px;font-weight:600;border:none;border-radius:10px;
-  background:#fff;color:#1a1a1a;cursor:pointer;font-family:inherit;
-  box-shadow:0 1px 2px rgba(20,30,50,.06);
-}
-.numpad-key:active{background:#e5e9f0}
-.numpad-key.fn{background:#e8f0fe;color:#2563eb;font-size:16px}
-.numpad-key.del{background:#fef2f2;color:#dc2626;font-size:16px}
-.numpad-key.ok{background:#2563eb;color:#fff}
-.numpad-key:disabled{opacity:.4;cursor:default}
 </style>
 </head>
 <body>
@@ -346,18 +323,18 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 
     <div class="row">
       <select id="worker-select-hours"></select>
-      <input type="text" id="hours-input" placeholder="小时" readonly onclick="openNumpad(this)">
+      <input type="text" id="hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="addHoursRecord()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
     </div>
 
     <div class="row">
       <select id="worker-select-adv"></select>
-      <input type="text" id="adv-input" placeholder="借支金额" readonly onclick="openNumpad(this)">
+      <input type="text" id="adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="addAdvanceRecord()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
     </div>
 
     <div class="row">
-      <input type="text" id="income-input" placeholder="进度款收入" readonly onclick="openNumpad(this)">
+      <input type="text" id="income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="addIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
     </div>
   </div>
@@ -411,16 +388,16 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <div class="card-title">记录</div>
     <div class="row">
       <select id="dd-worker-select-hours"></select>
-      <input type="text" id="dd-hours-input" placeholder="小时" readonly onclick="openNumpad(this)">
+      <input type="text" id="dd-hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddHours()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
     </div>
     <div class="row">
       <select id="dd-worker-select-adv"></select>
-      <input type="text" id="dd-adv-input" placeholder="借支金额" readonly onclick="openNumpad(this)">
+      <input type="text" id="dd-adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddAdvance()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
     </div>
     <div class="row">
-      <input type="text" id="dd-income-input" placeholder="进度款收入" readonly onclick="openNumpad(this)">
+      <input type="text" id="dd-income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
     </div>
   </div>
@@ -587,25 +564,6 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 
 <div class="toast" id="toast"></div>
 
-<!-- ==================== 内置数字键盘 ==================== -->
-<div class="numpad" id="numpad">
-  <div class="numpad-grid">
-    <button class="numpad-key" onclick="numpadKey('1')">1</button>
-    <button class="numpad-key" onclick="numpadKey('2')">2</button>
-    <button class="numpad-key" onclick="numpadKey('3')">3</button>
-    <button class="numpad-key" onclick="numpadKey('4')">4</button>
-    <button class="numpad-key" onclick="numpadKey('5')">5</button>
-    <button class="numpad-key" onclick="numpadKey('6')">6</button>
-    <button class="numpad-key" onclick="numpadKey('7')">7</button>
-    <button class="numpad-key" onclick="numpadKey('8')">8</button>
-    <button class="numpad-key" onclick="numpadKey('9')">9</button>
-    <button class="numpad-key fn" onclick="numpadKey('.')">.</button>
-    <button class="numpad-key" onclick="numpadKey('0')">0</button>
-    <button class="numpad-key del" onclick="numpadKey('del')">⌫</button>
-  </div>
-  <button class="numpad-key ok" onclick="numpadOk()" style="width:100%;margin-top:8px">确定</button>
-</div>
-
 <script>
 /* ==================== 全局状态 ==================== */
 var DB_NAME = 'gongchengzhangmu';
@@ -718,54 +676,6 @@ function toast(msg) {
   t.classList.add('show');
   clearTimeout(t._timer);
   t._timer = setTimeout(function () { t.classList.remove('show'); }, 1800);
-}
-
-/* ==================== 内置数字键盘 ==================== */
-var numpadTarget = null;
-
-function openNumpad(inputEl) {
-  numpadTarget = inputEl;
-  var pad = document.getElementById('numpad');
-  pad.classList.add('show');
-
-  // 键盘显示后，把输入框滚动到键盘上方，避免被遮挡
-  setTimeout(function () {
-    if (!numpadTarget) return;
-    var padH = pad.getBoundingClientRect().height;
-    var rect = numpadTarget.getBoundingClientRect();
-    var viewH = window.innerHeight;
-    // 输入框底边被键盘顶住时（或已在键盘下方），向上滚动一段距离，让输入框露在键盘之上
-    if (rect.bottom > viewH - padH) {
-      var delta = rect.bottom - (viewH - padH) + 16;
-      window.scrollBy(0, delta);
-    }
-  }, 30);
-}
-
-function closeNumpad() {
-  document.getElementById('numpad').classList.remove('show');
-  numpadTarget = null;
-}
-
-function numpadKey(k) {
-  if (!numpadTarget) return;
-  var cur = numpadTarget.value || '';
-  if (k === 'del') {
-    numpadTarget.value = cur.slice(0, -1);
-    return;
-  }
-  if (k === '.') {
-    // 只能有一个小数点
-    if (cur.indexOf('.') >= 0) return;
-    if (cur === '') cur = '0';
-  }
-  // 限制长度，避免无限输入
-  if (cur.length >= 12) return;
-  numpadTarget.value = cur + k;
-}
-
-function numpadOk() {
-  closeNumpad();
 }
 
 /* ==================== 工种（全局） ==================== */
@@ -1975,7 +1885,6 @@ function renderDayDetail() {
 }
 
 function ddAddHours() {
-  closeNumpad();
   var workerId = document.getElementById('dd-worker-select-hours').value;
   var hours = Number(document.getElementById('dd-hours-input').value);
   if (!workerId) { toast('请选择工人'); return; }
@@ -2026,7 +1935,6 @@ function ddAddHours() {
 }
 
 function ddAddAdvance() {
-  closeNumpad();
   var workerId = document.getElementById('dd-worker-select-adv').value;
   var adv = Number(document.getElementById('dd-adv-input').value);
   if (!workerId) { toast('请选择工人'); return; }
@@ -2072,7 +1980,6 @@ function ddAddAdvance() {
 }
 
 function ddAddIncome() {
-  closeNumpad();
   var input = document.getElementById('dd-income-input');
   var val = Number(input.value);
   if (!val || val <= 0) { toast('请输入有效的进度款金额'); return; }
@@ -2138,7 +2045,6 @@ function ddDeleteItem(recId, workerId) {
 
 /* ==================== 主界面记工时/借支/收入 ==================== */
 function addHoursRecord() {
-  closeNumpad();
   var workerId = document.getElementById('worker-select-hours').value;
   var hours = Number(document.getElementById('hours-input').value);
   if (!workerId) { toast('请选择工人'); return; }
@@ -2190,7 +2096,6 @@ function addHoursRecord() {
 }
 
 function addAdvanceRecord() {
-  closeNumpad();
   var workerId = document.getElementById('worker-select-adv').value;
   var adv = Number(document.getElementById('adv-input').value);
   if (!workerId) { toast('请选择工人'); return; }
@@ -2238,7 +2143,6 @@ function addAdvanceRecord() {
 }
 
 function addIncome() {
-  closeNumpad();
   var input = document.getElementById('income-input');
   var val = Number(input.value);
   if (!val || val <= 0) { toast('请输入有效的进度款金额'); return; }
