@@ -69,6 +69,38 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   padding:4px 8px;cursor:pointer;flex:0 0 auto;
 }
 .ledger-settings:active{color:#2563eb}
+.ledger-move-group{display:flex;flex-direction:column;gap:2px;flex:0 0 auto;margin-right:6px}
+.ledger-move{
+  background:#f0f2f5;border:none;color:#556;font-size:13px;width:30px;height:20px;
+  border-radius:4px;cursor:pointer;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;
+}
+.ledger-move:active{background:#e5e9f0;color:#2563eb}
+.ledger-move-holder{width:30px;height:20px;display:inline-block}
+
+/* ===== 手势密码锁 ===== */
+.gesture-lock{
+  position:fixed;inset:0;z-index:3000;background:#f2f4f7;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:20px;
+}
+.gesture-lock.hidden{display:none}
+.gesture-title{font-size:20px;font-weight:700;margin-bottom:6px;color:#1a1a1a}
+.gesture-sub{font-size:14px;color:#8a94a6;margin-bottom:18px;min-height:20px}
+.gesture-error{font-size:14px;color:#dc2626;margin-bottom:10px;min-height:20px}
+.gesture-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:18px;
+  width:240px;
+}
+.gesture-dot{
+  width:56px;height:56px;border-radius:50%;background:#fff;
+  border:2px solid #dfe3e8;position:relative;transition:all .08s;
+}
+.gesture-dot.picked{background:#2563eb;border-color:#2563eb}
+.gesture-dot.picked::after{
+  content:'';position:absolute;inset:0;margin:auto;width:14px;height:14px;border-radius:50%;background:#fff;
+}
+.gesture-actions{display:flex;gap:12px;margin-top:26px}
+.gesture-actions button{flex:1}
 
 /* ===== 主界面 ===== */
 .main-head{
@@ -104,6 +136,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   cursor:pointer;min-width:0;
 }
 .legend-name:active{color:#2563eb}
+.legend-medal{margin-left:3px;font-size:12px;flex:0 0 auto}
 .legend-hours{color:#f59e0b;font-size:12px;white-space:nowrap;flex:0 0 auto;margin-left:4px}
 .legend-pct{color:#6b7280;font-size:12px;font-weight:500;white-space:nowrap;flex:0 0 auto}
 .legend-edit{background:none;border:none;padding:0 0 0 2px;cursor:pointer;font-size:13px;color:#c0c8d4;line-height:1;flex:0 0 auto}
@@ -215,11 +248,28 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 </head>
 <body>
 
+<!-- ==================== 手势密码锁 ==================== -->
+<div class="gesture-lock" id="gesture-lock">
+  <div class="gesture-title" id="gesture-title">手势密码</div>
+  <div class="gesture-sub" id="gesture-sub"></div>
+  <div class="gesture-error" id="gesture-error"></div>
+  <div class="gesture-grid" id="gesture-grid"></div>
+  <div class="gesture-actions">
+    <button class="btn-sm gray" id="gesture-cancel" onclick="gestureCancel()" style="display:none">取消</button>
+    <button class="btn-sm gray" id="gesture-close" onclick="gestureCloseSetting()" style="display:none">关闭</button>
+    <button class="btn-sm red" id="gesture-disable" onclick="gestureDisable()" style="display:none">取消手势锁</button>
+    <button class="btn-sm gray" id="gesture-reset" onclick="gestureReset()" style="display:none">重置密码</button>
+  </div>
+</div>
+
 <!-- ==================== 账本列表页 ==================== -->
 <div id="page-ledgers" class="page active">
   <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 4px 18px">
     <h1 style="font-size:22px;margin:0;font-weight:700">工程账目</h1>
-    <button class="btn-sm blue" onclick="openLedgerModal()">+ 新建账本</button>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="btn-sm gray" onclick="openGestureSetting()" style="padding:9px 10px;font-size:14px">🔒</button>
+      <button class="btn-sm blue" onclick="openLedgerModal()">+ 新建账本</button>
+    </div>
   </div>
   <div id="ledger-list"></div>
 
@@ -235,7 +285,10 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   <div class="main-head">
     <button class="back" onclick="go('ledgers')">‹ 账本</button>
     <span class="ledger-badge" id="main-ledger-name"></span>
-    <button class="back" onclick="openWorkerModal()" style="font-size:15px">+ 工人</button>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="back" onclick="openWorkerModal()" style="font-size:15px">+ 工人</button>
+      <button class="back" onclick="openManageModal()" style="font-size:18px">⚙</button>
+    </div>
   </div>
 
   <!-- 模块1：饼图 + 单列图例 + 查看应结入口 -->
@@ -275,7 +328,8 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <div class="card-title">记录</div>
 
     <div class="row">
-      <select id="worker-select-hours"></select>
+      <select id="worker-select-hours" onchange="updateWorkTypeLabel('worker-select-hours','worktype-label')"></select>
+      <span id="worktype-label" style="flex:0 0 auto;min-width:0;display:flex;align-items:center;font-size:13px;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">工种</span>
       <input type="text" id="hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="addHoursRecord()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
     </div>
@@ -318,6 +372,9 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
       <button class="cal-entry" onclick="go('stat-income')">
         <span class="dot" style="background:#dc2626"></span> 进度款
       </button>
+      <button class="cal-entry" onclick="go('stat-worktype')">
+        <span class="dot" style="background:#7c3aed"></span> 工种
+      </button>
     </div>
   </div>
 </div>
@@ -337,7 +394,8 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   <div class="card" id="dd-input-area" style="display:none">
     <div class="card-title">记录</div>
     <div class="row">
-      <select id="dd-worker-select-hours"></select>
+      <select id="dd-worker-select-hours" onchange="updateWorkTypeLabel('dd-worker-select-hours','dd-worktype-label')"></select>
+      <span id="dd-worktype-label" style="flex:0 0 auto;min-width:0;display:flex;align-items:center;font-size:13px;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">工种</span>
       <input type="text" id="dd-hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddHours()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
     </div>
@@ -386,6 +444,17 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   <div class="card" id="stat-income-list"></div>
 </div>
 
+<!-- ==================== 工种统计页 ==================== -->
+<div id="page-stat-worktype" class="page">
+  <div class="topbar">
+    <button class="back" onclick="go('calendar')">‹ 返回</button>
+    <span class="pagetitle">工种统计</span>
+    <span style="width:50px"></span>
+  </div>
+  <div class="card" id="stat-worktype-stats"></div>
+  <div class="card" id="stat-worktype-list"></div>
+</div>
+
 <!-- ==================== 新建账本弹窗 ==================== -->
 <div class="modal-bg" id="ledger-modal">
   <div class="modal">
@@ -403,6 +472,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   <div class="modal">
     <h3 id="ledger-menu-title">账本操作</h3>
     <div style="display:flex;flex-direction:column;gap:10px">
+      <button class="btn-sm blue" onclick="menuExportExcel()" style="padding:12px">导出 Excel</button>
       <button class="btn-sm blue" onclick="menuRename()" style="padding:12px">重命名</button>
       <button class="btn-sm gray" onclick="menuCopy()" style="padding:12px">复制账本</button>
       <button class="btn-sm red" onclick="menuDelete()" style="padding:12px">删除账本</button>
@@ -428,6 +498,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   <div class="modal">
     <h3>添加工人</h3>
     <div class="row"><input type="text" id="worker-name-input" placeholder="工人姓名"></div>
+    <div class="row"><select id="worker-type-input"></select></div>
     <div class="row"><input type="text" id="worker-rate-input" placeholder="时薪（元/小时，可留空）" inputmode="decimal" pattern="[0-9]*\.?[0-9]*"></div>
     <div class="modal-actions">
       <button class="btn-sm gray" onclick="closeWorkerModal()">取消</button>
@@ -471,6 +542,17 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   </div>
 </div>
 
+<!-- ==================== 工人与工种管理弹窗 ==================== -->
+<div class="modal-bg" id="manage-modal">
+  <div class="modal" style="max-width:400px;max-height:85vh;display:flex;flex-direction:column">
+    <h3 style="flex:0 0 auto">工人与工种管理</h3>
+    <div id="manage-body" style="flex:1;overflow-y:auto;margin-bottom:12px"></div>
+    <div class="modal-actions" style="flex:0 0 auto">
+      <button class="btn-sm gray" onclick="closeManageModal()">关闭</button>
+    </div>
+  </div>
+</div>
+
 <!-- ==================== 隐藏的导入 input ==================== -->
 <input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImport(event)">
 
@@ -479,7 +561,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 <script>
 /* ==================== 全局状态 ==================== */
 var DB_NAME = 'gongchengzhangmu';
-var DB_VERSION = 2;
+var DB_VERSION = 3;
 var db = null;
 var currentLedger = null;
 var calYear, calMonth;
@@ -525,6 +607,9 @@ function openDB() {
       }
       if (!d.objectStoreNames.contains('snapshots')) {
         d.createObjectStore('snapshots', { keyPath: 'id' });
+      }
+      if (!d.objectStoreNames.contains('workTypes')) {
+        d.createObjectStore('workTypes', { keyPath: 'id' });
       }
     };
     req.onsuccess = function (e) { db = e.target.result; resolve(db); };
@@ -587,6 +672,59 @@ function toast(msg) {
   t._timer = setTimeout(function () { t.classList.remove('show'); }, 1800);
 }
 
+/* ==================== 工种（全局） ==================== */
+var DEFAULT_WORK_TYPES = ['大工', '中工', '小工', '杂工'];
+
+function getWorkTypes() {
+  return new Promise(function (resolve) {
+    idbGetAll('workTypes').then(function (list) {
+      if (list.length === 0) {
+        // 首次使用：写入默认工种
+        var defaults = [];
+        for (var i = 0; i < DEFAULT_WORK_TYPES.length; i++) {
+          var wt = { id: uid(), name: DEFAULT_WORK_TYPES[i], order: i };
+          defaults.push(wt);
+        }
+        var tasks = defaults.map(function (w) { return idbPut('workTypes', w); });
+        Promise.all(tasks).then(function () { resolve(defaults); });
+      } else {
+        list.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+        resolve(list);
+      }
+    });
+  });
+}
+
+function getWorkerTypeName(worker, workTypes) {
+  if (!worker || !worker.workTypeId) return '';
+  for (var i = 0; i < workTypes.length; i++) {
+    if (workTypes[i].id === worker.workTypeId) return workTypes[i].name;
+  }
+  return '';
+}
+
+// 工人 id -> 工种名称 的缓存，供工种 label 快速查询
+var WORK_TYPE_CACHE = {};
+
+function refreshWorkTypeCache(workers) {
+  getWorkTypes().then(function (workTypes) {
+    WORK_TYPE_CACHE = {};
+    for (var i = 0; i < workers.length; i++) {
+      WORK_TYPE_CACHE[workers[i].id] = getWorkerTypeName(workers[i], workTypes);
+    }
+  });
+}
+
+function updateWorkTypeLabel(selectId, labelId) {
+  var sel = document.getElementById(selectId);
+  var label = document.getElementById(labelId);
+  if (!sel || !label) return;
+  var workerId = sel.value;
+  var name = WORK_TYPE_CACHE[workerId] || '';
+  label.textContent = name || '工种';
+  label.style.color = name ? '#374151' : '#9aa3b2';
+}
+
 /* ==================== 日期按钮 ==================== */
 function updateDateBtn() {
   var date = document.getElementById('rec-date').value || todayStr();
@@ -634,28 +772,74 @@ function go(page) {
   if (page === 'stat-hours') renderStatHours();
   if (page === 'stat-advance') renderStatAdvance();
   if (page === 'stat-income') renderStatIncome();
+  if (page === 'stat-worktype') renderStatWorkType();
 }
 
 /* ==================== 账本列表（名称 + 齿轮菜单） ==================== */
 function renderLedgerList() {
   idbGetAll('ledgers').then(function (list) {
-    list.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+    // 兼容老数据：没有 order 的按 createdAt 兜底排序，并补写 order 字段
+    list.sort(function (a, b) {
+      if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+    var needBackfill = false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].order === undefined) {
+        list[i].order = i;
+        needBackfill = true;
+      }
+    }
+    if (needBackfill) {
+      var backfillTasks = list.map(function (l) { return idbPut('ledgers', l); });
+      Promise.all(backfillTasks);
+    }
+
     var box = document.getElementById('ledger-list');
     if (!list.length) {
       box.innerHTML = '<div class="empty">还没有账本，点击右上角“新建账本”开始</div>';
       return;
     }
     var html = '';
-    for (var i = 0; i < list.length; i++) {
-      var l = list[i];
+    for (var j = 0; j < list.length; j++) {
+      var l = list[j];
+      var upBtn = j > 0 ? '<button class="ledger-move" onclick="event.stopPropagation();moveLedger(\'' + l.id + '\',-1)">↑</button>' : '<span class="ledger-move-holder"></span>';
+      var downBtn = j < list.length - 1 ? '<button class="ledger-move" onclick="event.stopPropagation();moveLedger(\'' + l.id + '\',1)">↓</button>' : '<span class="ledger-move-holder"></span>';
       html += '<div class="ledger-item">' +
         '<div class="ledger-main" onclick="enterLedger(\'' + l.id + '\')">' +
           '<div class="ln">' + escapeHtml(l.name) + '</div>' +
         '</div>' +
+        '<div class="ledger-move-group">' + upBtn + downBtn + '</div>' +
         '<button class="ledger-settings" onclick="event.stopPropagation();openLedgerMenu(\'' + l.id + '\')">⚙</button>' +
       '</div>';
     }
     box.innerHTML = html;
+  });
+}
+
+function moveLedger(id, dir) {
+  idbGetAll('ledgers').then(function (list) {
+    list.sort(function (a, b) {
+      if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    var target = idx + dir;
+    if (target < 0 || target >= list.length) return;
+
+    // 交换 order
+    var tmp = list[idx].order;
+    list[idx].order = list[target].order;
+    list[target].order = tmp;
+
+    var tasks = [idbPut('ledgers', list[idx]), idbPut('ledgers', list[target])];
+    Promise.all(tasks).then(function () {
+      renderLedgerList();
+    });
   });
 }
 
@@ -671,11 +855,17 @@ function closeLedgerModal() {
 function createLedger() {
   var name = document.getElementById('ledger-name-input').value.trim();
   if (!name) { toast('请输入账本名称'); return; }
-  var ledger = { id: uid(), name: name, createdAt: Date.now() };
-  idbPut('ledgers', ledger).then(function () {
-    closeLedgerModal();
-    renderLedgerList();
-    toast('账本「' + name + '」已创建');
+  idbGetAll('ledgers').then(function (list) {
+    var maxOrder = -1;
+    for (var i = 0; i < list.length; i++) {
+      if ((list[i].order || 0) > maxOrder) maxOrder = list[i].order || 0;
+    }
+    var ledger = { id: uid(), name: name, createdAt: Date.now(), order: maxOrder + 1 };
+    idbPut('ledgers', ledger).then(function () {
+      closeLedgerModal();
+      renderLedgerList();
+      toast('账本「' + name + '」已创建');
+    });
   });
 }
 
@@ -718,6 +908,20 @@ function menuCopy() {
   var id = menuLedgerId;
   closeLedgerMenu();
   copyLedger(id);
+}
+
+function menuExportExcel() {
+  var id = menuLedgerId;
+  if (!id) { toast('账本不存在'); return; }
+  closeLedgerMenu();
+  idbGetAll('ledgers').then(function (list) {
+    var ledger = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { ledger = list[i]; break; }
+    }
+    if (!ledger) { toast('账本不存在'); return; }
+    exportLedgerExcel(id, ledger.name);
+  });
 }
 
 function menuDelete() {
@@ -896,6 +1100,7 @@ function renderWorkerSelects(workers) {
   }
   selH.innerHTML = html;
   selA.innerHTML = html;
+  refreshWorkTypeCache(workers);
 }
 
 function renderDDWorkerSelects(workers) {
@@ -907,11 +1112,26 @@ function renderDDWorkerSelects(workers) {
   }
   selH.innerHTML = html;
   selA.innerHTML = html;
+  refreshWorkTypeCache(workers);
+}
+
+function renderWorkTypeSelect(selectId) {
+  var sel = document.getElementById(selectId);
+  if (!sel) return;
+  getWorkTypes().then(function (workTypes) {
+    var html = '';
+    for (var i = 0; i < workTypes.length; i++) {
+      html += '<option value="' + workTypes[i].id + '">' + escapeHtml(workTypes[i].name) + '</option>';
+    }
+    if (html === '') html = '<option value="">（暂无工种）</option>';
+    sel.innerHTML = html;
+  });
 }
 
 function openWorkerModal() {
   document.getElementById('worker-name-input').value = '';
   document.getElementById('worker-rate-input').value = '';
+  renderWorkTypeSelect('worker-type-input');
   document.getElementById('worker-modal').classList.add('show');
   setTimeout(function () { document.getElementById('worker-name-input').focus(); }, 100);
 }
@@ -922,6 +1142,8 @@ function closeWorkerModal() {
 function createWorker() {
   var name = document.getElementById('worker-name-input').value.trim();
   var rate = Number(document.getElementById('worker-rate-input').value) || 0;
+  var typeSel = document.getElementById('worker-type-input');
+  var workTypeId = typeSel ? typeSel.value : '';
 
   if (!name) { toast('请输入工人姓名'); return; }
 
@@ -931,7 +1153,8 @@ function createWorker() {
     }
     var worker = {
       id: uid(), ledgerId: currentLedger.id, name: name,
-      hourlyRate: num(rate), color: COLORS[existing.length % COLORS.length]
+      hourlyRate: num(rate), color: COLORS[existing.length % COLORS.length],
+      workTypeId: workTypeId
     };
     idbPut('workers', worker).then(function () {
       closeWorkerModal();
@@ -1010,11 +1233,13 @@ function renderPie(workers, records) {
   });
 
   var legendHtml = '';
+  var medalIcons = ['🥇', '🥈', '🥉'];
   for (var n = 0; n < labels.length; n++) {
     var pct = total > 0 ? (data[n] / total * 100).toFixed(1) : '0.0';
+    var medal = n < 3 ? '<span class="legend-medal">' + medalIcons[n] + '</span>' : '';
     legendHtml += '<div class="legend-item">' +
       '<span class="legend-dot" style="background:' + colors[n] + '"></span>' +
-      '<span class="legend-name" onclick="openWorkerDetail(\'' + workerIds[n] + '\')">' + escapeHtml(labels[n]) + '</span>' +
+      '<span class="legend-name" onclick="openWorkerDetail(\'' + workerIds[n] + '\')">' + escapeHtml(labels[n]) + medal + '</span>' +
       '<span class="legend-hours">' + num(data[n]) + ' 小时</span>' +
       '<span class="legend-pct">' + pct + '%</span>' +
       '<button class="legend-edit" onclick="openEditRateModal(\'' + workerIds[n] + '\')">⚙</button>' +
@@ -1143,6 +1368,162 @@ function saveWorkerRate() {
       closeEditRateModal();
       loadWorkersThenRenderAll();
       toast('已更新「' + workerName + '」时薪为 ' + num(newRate) + ' 元/小时，历史工资已重算');
+    });
+  });
+}
+
+/* ==================== 工人与工种管理 ==================== */
+var manageWorkerTypeSel = {}; // workerId -> 当前选择的工种
+
+function openManageModal() {
+  if (!currentLedger) return;
+  document.getElementById('manage-modal').classList.add('show');
+  renderManageBody();
+}
+
+function closeManageModal() {
+  document.getElementById('manage-modal').classList.remove('show');
+}
+
+function renderManageBody() {
+  var body = document.getElementById('manage-body');
+  Promise.all([
+    idbGetAll('workers', 'ledgerId', currentLedger.id),
+    getWorkTypes()
+  ]).then(function (res) {
+    var workers = res[0];
+    var workTypes = res[1];
+
+    var html = '';
+
+    // ---- 工人列表 ----
+    html += '<div style="font-size:14px;font-weight:600;margin:4px 0 8px">工人（' + workers.length + '）</div>';
+    if (workers.length === 0) {
+      html += '<div class="hint" style="padding:6px 0">暂无工人</div>';
+    }
+    for (var i = 0; i < workers.length; i++) {
+      var w = workers[i];
+      var typeName = getWorkerTypeName(w, workTypes) || '未设工种';
+      html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f7f8fa">' +
+        '<span class="legend-dot" style="background:' + (w.color || '#c0c8d4') + '"></span>' +
+        '<span style="flex:1;font-weight:600">' + escapeHtml(w.name) + '</span>' +
+        '<select onchange="changeWorkerType(\'' + w.id + '\',this.value)" style="font-size:13px;padding:5px;width:92px">' +
+          workTypeOptions(workTypes, w.workTypeId) +
+        '</select>' +
+        '<button class="btn-sm gray" style="padding:5px 8px;font-size:13px" onclick="editWorkerRateFromManage(\'' + w.id + '\')">改薪</button>' +
+        '<button class="btn-sm red" style="padding:5px 8px;font-size:13px" onclick="deleteWorker(\'' + w.id + '\')">删</button>' +
+        '</div>';
+    }
+
+    // ---- 工种管理 ----
+    html += '<div style="font-size:14px;font-weight:600;margin:14px 0 8px">工种</div>';
+    for (var j = 0; j < workTypes.length; j++) {
+      var wt = workTypes[j];
+      html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f7f8fa">' +
+        '<span style="flex:1">' + escapeHtml(wt.name) + '</span>' +
+        '<button class="btn-sm red" style="padding:5px 8px;font-size:13px" onclick="deleteWorkType(\'' + wt.id + '\')">删除</button>' +
+        '</div>';
+    }
+    html += '<div style="display:flex;gap:8px;margin-top:10px">' +
+      '<input type="text" id="new-work-type-input" placeholder="新工种名称" style="flex:1">' +
+      '<button class="btn-sm blue" onclick="addWorkType()" style="flex:0 0 auto">添加</button>' +
+      '</div>';
+
+    body.innerHTML = html;
+  });
+}
+
+function workTypeOptions(workTypes, currentId) {
+  var html = '';
+  for (var i = 0; i < workTypes.length; i++) {
+    var sel = workTypes[i].id === currentId ? ' selected' : '';
+    html += '<option value="' + workTypes[i].id + '"' + sel + '>' + escapeHtml(workTypes[i].name) + '</option>';
+  }
+  if (html === '') html = '<option value="">（无工种）</option>';
+  return html;
+}
+
+function changeWorkerType(workerId, workTypeId) {
+  idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
+    var worker = null;
+    for (var i = 0; i < workers.length; i++) {
+      if (workers[i].id === workerId) { worker = workers[i]; break; }
+    }
+    if (!worker) { toast('工人不存在'); return; }
+    worker.workTypeId = workTypeId;
+    idbPut('workers', worker).then(function () {
+      loadWorkersThenRenderAll();
+      renderManageBody();
+      toast('已更新工种');
+    });
+  });
+}
+
+function editWorkerRateFromManage(workerId) {
+  closeManageModal();
+  openEditRateModal(workerId);
+}
+
+function deleteWorker(workerId) {
+  idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
+    var worker = null;
+    for (var i = 0; i < workers.length; i++) {
+      if (workers[i].id === workerId) { worker = workers[i]; break; }
+    }
+    if (!worker) { toast('工人不存在'); return; }
+    if (!confirm('确定删除工人「' + worker.name + '」吗？\n该工人的历史工时记录会保留，但会显示为"已删除工人"。')) return;
+
+    idbDelete('workers', workerId).then(function () {
+      loadWorkersThenRenderAll();
+      renderManageBody();
+      toast('已删除工人「' + worker.name + '」');
+    });
+  });
+}
+
+function addWorkType() {
+  var input = document.getElementById('new-work-type-input');
+  var name = input.value.trim();
+  if (!name) { toast('请输入工种名称'); return; }
+
+  getWorkTypes().then(function (workTypes) {
+    for (var i = 0; i < workTypes.length; i++) {
+      if (workTypes[i].name === name) { toast('该工种已存在'); return; }
+    }
+    var wt = { id: uid(), name: name, order: workTypes.length };
+    idbPut('workTypes', wt).then(function () {
+      input.value = '';
+      renderManageBody();
+      renderWorkTypeSelect('worker-type-input');
+      toast('已添加工种「' + name + '」');
+    });
+  });
+}
+
+function deleteWorkType(workTypeId) {
+  getWorkTypes().then(function (workTypes) {
+    var wt = null;
+    for (var i = 0; i < workTypes.length; i++) {
+      if (workTypes[i].id === workTypeId) { wt = workTypes[i]; break; }
+    }
+    if (!wt) { toast('工种不存在'); return; }
+    if (!confirm('确定删除工种「' + wt.name + '」吗？\n已绑定该工种的工人将变为"未设工种"。')) return;
+
+    idbDelete('workTypes', workTypeId).then(function () {
+      // 把绑定该工种的工人置空
+      idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
+        var tasks = [];
+        for (var i = 0; i < workers.length; i++) {
+          if (workers[i].workTypeId === workTypeId) {
+            workers[i].workTypeId = '';
+            tasks.push(idbPut('workers', workers[i]));
+          }
+        }
+        return Promise.all(tasks);
+      }).then(function () {
+        renderManageBody();
+        toast('已删除工种「' + wt.name + '」');
+      });
     });
   });
 }
@@ -1432,6 +1813,7 @@ function ddAddHours() {
     if (!worker) { toast('工人不存在'); return; }
 
     var wage = num(hours * worker.hourlyRate);
+    var workTypeName = WORK_TYPE_CACHE[workerId] || '';
 
     getDayRecord(ddDate, function (rec) {
       if (rec) {
@@ -1441,11 +1823,13 @@ function ddAddHours() {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].hours = num(rec.items[j].hours + hours);
             rec.items[j].wage = num(rec.items[j].hours * worker.hourlyRate);
+            rec.items[j].workTypeId = worker.workTypeId || '';
+            rec.items[j].workTypeName = workTypeName;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0 });
+        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: worker.workTypeId || '', workTypeName: workTypeName });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('dd-hours-input').value = '';
           renderDayDetail();
@@ -1454,7 +1838,7 @@ function ddAddHours() {
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: ddDate, progressIncome: 0,
-          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0 }]
+          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: worker.workTypeId || '', workTypeName: workTypeName }]
         }).then(function () {
           document.getElementById('dd-hours-input').value = '';
           renderDayDetail();
@@ -1485,11 +1869,12 @@ function ddAddAdvance() {
         for (var j = 0; j < rec.items.length; j++) {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].advance = num((rec.items[j].advance || 0) + adv);
+            rec.items[j].advanceCount = (rec.items[j].advanceCount || 0) + 1;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv) });
+        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1 });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('dd-adv-input').value = '';
           renderDayDetail();
@@ -1498,7 +1883,7 @@ function ddAddAdvance() {
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: ddDate, progressIncome: 0,
-          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv) }]
+          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1 }]
         }).then(function () {
           document.getElementById('dd-adv-input').value = '';
           renderDayDetail();
@@ -1589,6 +1974,7 @@ function addHoursRecord() {
 
     var wage = num(hours * worker.hourlyRate);
     var date = document.getElementById('rec-date').value || todayStr();
+    var workTypeName = WORK_TYPE_CACHE[workerId] || '';
 
     getDayRecord(date, function (rec) {
       if (rec) {
@@ -1598,11 +1984,13 @@ function addHoursRecord() {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].hours = num(rec.items[j].hours + hours);
             rec.items[j].wage = num(rec.items[j].hours * worker.hourlyRate);
+            rec.items[j].workTypeId = worker.workTypeId || '';
+            rec.items[j].workTypeName = workTypeName;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0 });
+        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: worker.workTypeId || '', workTypeName: workTypeName });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('hours-input').value = '';
           renderDayList();
@@ -1611,7 +1999,7 @@ function addHoursRecord() {
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: date, progressIncome: 0,
-          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0 }]
+          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: worker.workTypeId || '', workTypeName: workTypeName }]
         }).then(function () {
           document.getElementById('hours-input').value = '';
           renderDayList();
@@ -1644,11 +2032,12 @@ function addAdvanceRecord() {
         for (var j = 0; j < rec.items.length; j++) {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].advance = num((rec.items[j].advance || 0) + adv);
+            rec.items[j].advanceCount = (rec.items[j].advanceCount || 0) + 1;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv) });
+        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1 });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('adv-input').value = '';
           renderDayList();
@@ -1657,7 +2046,7 @@ function addAdvanceRecord() {
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: date, progressIncome: 0,
-          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv) }]
+          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1 }]
         }).then(function () {
           document.getElementById('adv-input').value = '';
           renderDayList();
@@ -1776,12 +2165,25 @@ function renderStatAdvance() {
   if (!currentLedger) { go('ledgers'); return; }
   idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (records) {
     var byDate = {};
+    var totalCount = 0;
     for (var i = 0; i < records.length; i++) {
       var d = records[i].date;
       var items = records[i].items || [];
       var dayAdv = 0;
-      for (var j = 0; j < items.length; j++) dayAdv += num(items[j].advance);
-      if (dayAdv > 0) byDate[d] = num((byDate[d] || 0) + dayAdv);
+      var dayCount = 0;
+      for (var j = 0; j < items.length; j++) {
+        var it = items[j];
+        var a = num(it.advance);
+        if (a > 0) {
+          dayAdv += a;
+          // 笔数：优先用 advanceCount，老数据无该字段则按 1 笔兜底
+          dayCount += (it.advanceCount && it.advanceCount > 0) ? it.advanceCount : 1;
+        }
+      }
+      if (dayAdv > 0) {
+        byDate[d] = num((byDate[d] || 0) + dayAdv);
+        totalCount += dayCount;
+      }
     }
 
     var dates = Object.keys(byDate).sort().reverse();
@@ -1791,7 +2193,7 @@ function renderStatAdvance() {
     document.getElementById('stat-advance-stats').innerHTML =
       '<div class="card-title">借支统计</div>' +
       '<div class="stat-box">' +
-        '<div style="background:#f0fdf4"><b style="color:#16a34a">' + dates.length + '</b><span>借支天数</span></div>' +
+        '<div style="background:#f0fdf4"><b style="color:#16a34a">' + totalCount + '</b><span>借支笔数</span></div>' +
         '<div style="background:#f0fdf4"><b style="color:#16a34a">' + num(totalAdv) + '</b><span>总借支(元)</span></div>' +
       '</div>';
 
@@ -1843,6 +2245,65 @@ function renderStatIncome() {
       }
     }
     document.getElementById('stat-income-list').innerHTML = listHtml;
+  });
+}
+
+function renderStatWorkType() {
+  if (!currentLedger) { go('ledgers'); return; }
+  idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (records) {
+    var byType = {};
+    var totalHours = 0;
+    var totalWorkers = 0;
+    for (var i = 0; i < records.length; i++) {
+      var items = records[i].items || [];
+      for (var j = 0; j < items.length; j++) {
+        var it = items[j];
+        var h = num(it.hours);
+        if (h <= 0) continue;
+        // 工种名：优先用记录里冗余保存的 workTypeName，兜底"未分类"
+        var name = (it.workTypeName && String(it.workTypeName).trim()) ? it.workTypeName.trim() : '未分类';
+        if (!byType[name]) byType[name] = { hours: 0, workers: {} };
+        byType[name].hours += h;
+        byType[name].workers[it.workerId] = true;
+        totalHours += h;
+      }
+    }
+
+    var keys = Object.keys(byType).sort(function (a, b) { return byType[b].hours - byType[a].hours; });
+
+    // 统计参与的总工人数（去重，跨工种的工人会重复计数，这里按"工种-工人"组合）
+    var workerSet = {};
+    for (var k = 0; k < keys.length; k++) {
+      var wids = Object.keys(byType[keys[k]].workers);
+      for (var w = 0; w < wids.length; w++) workerSet[keys[k] + ':' + wids[w]] = true;
+    }
+    totalWorkers = Object.keys(workerSet).length;
+
+    document.getElementById('stat-worktype-stats').innerHTML =
+      '<div class="card-title">工种统计</div>' +
+      '<div class="stat-box">' +
+        '<div style="background:#f3f0ff"><b style="color:#7c3aed">' + keys.length + '</b><span>工种数</span></div>' +
+        '<div style="background:#f3f0ff"><b style="color:#f59e0b">' + num(totalHours) + '</b><span>总工时</span></div>' +
+      '</div>';
+
+    var listHtml = '<div class="card-title">工种明细（按工时降序）</div>';
+    if (keys.length === 0) {
+      listHtml += '<div class="hint">暂无工时记录</div>';
+    } else {
+      for (var m = 0; m < keys.length; m++) {
+        var tname = keys[m];
+        var info = byType[tname];
+        var pct = totalHours > 0 ? (info.hours / totalHours * 100).toFixed(1) : '0.0';
+        listHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
+          '<span style="font-weight:600">' + escapeHtml(tname) + '</span>' +
+          '<span>' +
+            '<span style="color:#f59e0b;font-weight:600">' + num(info.hours) + ' 小时</span>' +
+            '<span style="color:#8a94a6;margin-left:10px;font-size:12px">' + pct + '%</span>' +
+          '</span>' +
+          '</div>';
+      }
+    }
+    document.getElementById('stat-worktype-list').innerHTML = listHtml;
   });
 }
 
@@ -1916,6 +2377,175 @@ function calShift(delta) {
 }
 
 /* ==================== 全局导出 / 导入 ==================== */
+function xlsCell(v) {
+  // 转义 HTML 特殊字符，防止注入破坏表格
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function exportLedgerExcel(ledgerId, ledgerName) {
+  Promise.all([
+    idbGetAll('workers', 'ledgerId', ledgerId),
+    idbGetAll('dayRecords', 'ledgerId', ledgerId)
+  ]).then(function (res) {
+    var workers = res[0];
+    var records = res[1];
+    getWorkTypes().then(function (workTypes) {
+      var wmap = {};
+      for (var i = 0; i < workers.length; i++) wmap[workers[i].id] = workers[i];
+
+      // 按日期降序排列日记录
+      var recs = records.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+
+      // 汇总统计（按工人累加）
+      var workerAgg = {}; // workerId -> {name, type, hours, wage, advance}
+      var incomeTotal = 0;
+
+      var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">';
+      html += '<head><meta charset="UTF-8"></head><body>';
+
+      // ---- 标题 ----
+      html += '<h2>' + xlsCell(ledgerName) + '　账目明细</h2>';
+      html += '<p>导出时间：' + todayStr() + '</p>';
+
+      // ---- 表1：工人清单 ----
+      html += '<h3>一、工人清单</h3>';
+      html += '<table border="1" cellpadding="5" cellspacing="0">';
+      html += '<tr><th>姓名</th><th>工种</th><th>时薪(元/小时)</th></tr>';
+      for (var w = 0; w < workers.length; w++) {
+        var wtName = getWorkerTypeName(workers[w], workTypes) || '';
+        html += '<tr>' +
+          '<td>' + xlsCell(workers[w].name) + '</td>' +
+          '<td>' + xlsCell(wtName) + '</td>' +
+          '<td>' + num(workers[w].hourlyRate) + '</td>' +
+          '</tr>';
+      }
+      html += '</table>';
+
+      // ---- 表2：每日明细流水 ----
+      html += '<h3>二、每日明细流水</h3>';
+      html += '<table border="1" cellpadding="5" cellspacing="0">';
+      html += '<tr><th>日期</th><th>工人</th><th>工种</th><th>工时(小时)</th><th>工资(元)</th><th>借支(元)</th><th>进度款(元)</th></tr>';
+
+      var hasRows = false;
+      for (var r = 0; r < recs.length; r++) {
+        var rec = recs[r];
+        var items = rec.items || [];
+        var progressIncome = num(rec.progressIncome);
+        if (progressIncome > 0) { incomeTotal += progressIncome; }
+
+        if (items.length === 0) {
+          // 只有进度款、无工人记录的日子
+          if (progressIncome > 0) {
+            html += '<tr>' +
+              '<td>' + xlsCell(rec.date) + '</td>' +
+              '<td></td><td></td><td></td><td></td><td></td>' +
+              '<td>' + progressIncome + '</td>' +
+              '</tr>';
+            hasRows = true;
+          }
+          continue;
+        }
+
+        for (var j = 0; j < items.length; j++) {
+          var it = items[j];
+          var wk = wmap[it.workerId];
+          var wname = wk ? wk.name : '已删除工人';
+          var iwt = it.workTypeName || (wk ? getWorkerTypeName(wk, workTypes) : '') || '';
+          var h = num(it.hours);
+          var wage = num(it.wage);
+          var adv = num(it.advance);
+
+          // 按工人累加汇总
+          if (!workerAgg[it.workerId]) {
+            workerAgg[it.workerId] = { name: wname, type: iwt, hours: 0, wage: 0, advance: 0 };
+          }
+          workerAgg[it.workerId].hours += h;
+          workerAgg[it.workerId].wage += wage;
+          workerAgg[it.workerId].advance += adv;
+
+          html += '<tr>' +
+            '<td>' + xlsCell(rec.date) + '</td>' +
+            '<td>' + xlsCell(wname) + '</td>' +
+            '<td>' + xlsCell(iwt) + '</td>' +
+            '<td>' + h + '</td>' +
+            '<td>' + wage + '</td>' +
+            '<td>' + adv + '</td>' +
+            '<td>' + (j === 0 ? progressIncome : '') + '</td>' +
+            '</tr>';
+          hasRows = true;
+        }
+      }
+      if (!hasRows) {
+        html += '<tr><td colspan="7">暂无记录</td></tr>';
+      }
+      html += '</table>';
+
+      // ---- 表3：按工人汇总 ----
+      html += '<h3>三、按工人汇总</h3>';
+      html += '<table border="1" cellpadding="5" cellspacing="0">';
+      html += '<tr><th>工人</th><th>工种</th><th>工时合计(小时)</th><th>工资合计(元)</th><th>借支合计(元)</th><th>应结合计(元)</th></tr>';
+
+      // 从工人清单出发（保证每个工人都有一行，即使无工时/借支），再补充已删除工人
+      var aggKeys = {}; // workerId -> 已输出标记
+      var totalH = 0, totalWage = 0, totalAdv = 0;
+
+      function aggRow(workerId, name, type) {
+        var a = workerAgg[workerId] || { hours: 0, wage: 0, advance: 0 };
+        var h = num(a.hours);
+        var wage = num(a.wage);
+        var adv = num(a.advance);
+        var settle = num(wage - adv);
+        totalH += h; totalWage += wage; totalAdv += adv;
+        html += '<tr>' +
+          '<td>' + xlsCell(name) + '</td>' +
+          '<td>' + xlsCell(type || '') + '</td>' +
+          '<td>' + h + '</td>' +
+          '<td>' + wage + '</td>' +
+          '<td>' + adv + '</td>' +
+          '<td>' + settle + '</td>' +
+          '</tr>';
+      }
+
+      for (var w2 = 0; w2 < workers.length; w2++) {
+        aggKeys[workers[w2].id] = true;
+        aggRow(workers[w2].id, workers[w2].name, getWorkerTypeName(workers[w2], workTypes) || '');
+      }
+      // 已删除但仍有记录的工人
+      var extraIds = Object.keys(workerAgg);
+      for (var e = 0; e < extraIds.length; e++) {
+        if (!aggKeys[extraIds[e]]) {
+          aggRow(extraIds[e], workerAgg[extraIds[e]].name, workerAgg[extraIds[e]].type);
+        }
+      }
+
+      // 总计行
+      html += '<tr style="font-weight:bold">' +
+        '<td>合计</td><td></td>' +
+        '<td>' + num(totalH) + '</td>' +
+        '<td>' + num(totalWage) + '</td>' +
+        '<td>' + num(totalAdv) + '</td>' +
+        '<td>' + num(totalWage - totalAdv) + '</td>' +
+        '</tr>';
+      // 进度款总收入
+      html += '<tr><td colspan="5" style="text-align:right">进度款总收入</td><td>' + num(incomeTotal) + '</td></tr>';
+      html += '</table>';
+
+      html += '</body></html>';
+
+      // 触发下载（.xls 实际是 HTML table，Excel/WPS 均可打开）
+      var blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '账本_' + ledgerName + '_' + todayStr() + '.xls';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      toast('已导出「' + ledgerName + '」Excel');
+    });
+  });
+}
+
 function exportAllLedgers() {
   Promise.all([
     idbGetAll('ledgers'),
@@ -2079,6 +2709,269 @@ function handleImport(evt) {
   reader.readAsText(file);
 }
 
+/* ==================== 手势密码锁 ==================== */
+var GESTURE_KEY = 'gongchengzhangmu_gesture';
+var gestureState = null; // 'set1' | 'set2' | 'unlock'
+var gestureMode = 'first'; // 'first' 首次强制设置 | 'setting' 主动设置面板
+var gestureDraft = null;  // 设置密码时第一次画的序列
+var gesturePath = [];     // 当前正在画的点序列
+var gestureDrawing = false;
+
+// 读取已存储的手势密码（数字序列），无则返回 null
+function getGesture() {
+  try {
+    var s = localStorage.getItem(GESTURE_KEY);
+    if (!s) return null;
+    return JSON.parse(s);
+  } catch (e) { return null; }
+}
+
+function saveGesture(arr) {
+  localStorage.setItem(GESTURE_KEY, JSON.stringify(arr));
+}
+
+function initGestureGrid() {
+  var grid = document.getElementById('gesture-grid');
+  grid.innerHTML = '';
+  for (var i = 0; i < 9; i++) {
+    var d = document.createElement('div');
+    d.className = 'gesture-dot';
+    d.setAttribute('data-i', i);
+    grid.appendChild(d);
+  }
+}
+
+function handleGestureStart() {
+  if (gestureState === null) return;
+  gestureDrawing = true;
+  gesturePath = [];
+  clearGestureDots();
+  document.getElementById('gesture-error').textContent = '';
+}
+
+function dotAtPoint(x, y) {
+  var dots = document.querySelectorAll('#gesture-grid .gesture-dot');
+  for (var i = 0; i < dots.length; i++) {
+    var r = dots[i].getBoundingClientRect();
+    var cx = r.left + r.width / 2;
+    var cy = r.top + r.height / 2;
+    var dx = x - cx, dy = y - cy;
+    if (dx * dx + dy * dy <= (r.width * r.width)) {
+      return { el: dots[i], idx: parseInt(dots[i].getAttribute('data-i'), 10) };
+    }
+  }
+  return null;
+}
+
+function handleGestureMove(x, y) {
+  if (!gestureDrawing) return;
+  var hit = dotAtPoint(x, y);
+  if (hit && gesturePath.indexOf(hit.idx) < 0) {
+    gesturePath.push(hit.idx);
+    hit.el.classList.add('picked');
+  }
+}
+
+function handleGestureEnd() {
+  if (!gestureDrawing) return;
+  gestureDrawing = false;
+  if (gesturePath.length === 0) {
+    document.getElementById('gesture-error').textContent = '请至少连接 4 个点';
+    return;
+  }
+  if (gesturePath.length < 4) {
+    document.getElementById('gesture-error').textContent = '手势至少需要 4 个点';
+    return;
+  }
+  var seq = gesturePath.slice();
+
+  if (gestureState === 'unlock') {
+    var stored = getGesture();
+    if (stored && arraysEqual(stored, seq)) {
+      unlockApp();
+    } else {
+      document.getElementById('gesture-error').textContent = '手势错误，请重试';
+      clearGestureDots();
+    }
+  } else if (gestureState === 'set1') {
+    gestureDraft = seq;
+    gestureState = 'set2';
+    document.getElementById('gesture-title').textContent = '设置手势密码';
+    document.getElementById('gesture-sub').textContent = '请再次绘制确认';
+    document.getElementById('gesture-error').textContent = '';
+    showGestureButtons();
+    clearGestureDots();
+  } else if (gestureState === 'set2') {
+    if (arraysEqual(gestureDraft, seq)) {
+      saveGesture(seq);
+      toast('手势密码已设置');
+      if (gestureMode === 'setting') {
+        // 主动设置面板：设置成功后关闭面板
+        unlockApp();
+      } else {
+        unlockApp();
+      }
+    } else {
+      document.getElementById('gesture-error').textContent = '两次不一致，请重新绘制';
+      gestureState = 'set1';
+      gestureDraft = null;
+      document.getElementById('gesture-sub').textContent = '请绘制新手势（至少 4 个点）';
+      showGestureButtons();
+      clearGestureDots();
+    }
+  }
+}
+
+// 根据当前状态显示/隐藏按钮
+function showGestureButtons() {
+  var cancelBtn = document.getElementById('gesture-cancel');
+  var closeBtn = document.getElementById('gesture-close');
+  var disableBtn = document.getElementById('gesture-disable');
+  var resetBtn = document.getElementById('gesture-reset');
+
+  // 都先隐藏
+  cancelBtn.style.display = 'none';
+  closeBtn.style.display = 'none';
+  disableBtn.style.display = 'none';
+  resetBtn.style.display = 'none';
+
+  if (gestureState === 'unlock') {
+    // 解锁状态：不显示任何操作按钮（防绕过）
+    return;
+  }
+  // 设置状态
+  if (gestureMode === 'setting') {
+    // 主动设置面板：显示关闭；已有密码时才显示"取消手势锁"；设置到 set2 时显示"取消"
+    closeBtn.style.display = 'block';
+    if (getGesture()) {
+      disableBtn.style.display = 'block';
+    }
+    if (gestureState === 'set2') {
+      cancelBtn.style.display = 'block';
+    }
+  } else {
+    // 非主动面板（理论上已不再有强制流程，保留兜底）：仅在 set2 显示"取消"
+    if (gestureState === 'set2') {
+      cancelBtn.style.display = 'block';
+    }
+  }
+}
+
+function arraysEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function clearGestureDots() {
+  var dots = document.querySelectorAll('#gesture-grid .gesture-dot');
+  for (var i = 0; i < dots.length; i++) dots[i].classList.remove('picked');
+}
+
+function unlockApp() {
+  document.getElementById('gesture-lock').classList.add('hidden');
+  gestureState = null;
+  gestureMode = 'first';
+}
+
+// 从账本列表页打开手势锁设置面板
+function openGestureSetting() {
+  var lockEl = document.getElementById('gesture-lock');
+  gestureMode = 'setting';
+  var stored = getGesture();
+  if (stored) {
+    // 已有密码：进入"修改手势"流程
+    gestureState = 'set1';
+    gestureDraft = null;
+    document.getElementById('gesture-title').textContent = '修改手势密码';
+    document.getElementById('gesture-sub').textContent = '请绘制新手势（至少 4 个点）';
+  } else {
+    // 无密码：进入"设置手势"
+    gestureState = 'set1';
+    gestureDraft = null;
+    document.getElementById('gesture-title').textContent = '设置手势密码';
+    document.getElementById('gesture-sub').textContent = '请绘制新手势（至少 4 个点）';
+  }
+  document.getElementById('gesture-error').textContent = '';
+  clearGestureDots();
+  lockEl.classList.remove('hidden');
+  showGestureButtons();
+}
+
+// 关闭设置面板（不更改密码）
+function gestureCloseSetting() {
+  unlockApp();
+}
+
+// 取消手势锁（移除存储的密码）
+function gestureDisable() {
+  if (!confirm('确定要取消手势锁吗？\n取消后，打开账本将不再需要手势验证。')) return;
+  localStorage.removeItem(GESTURE_KEY);
+  toast('手势锁已取消');
+  unlockApp();
+}
+
+function gestureCancel() {
+  gestureState = 'set1';
+  gestureDraft = null;
+  document.getElementById('gesture-title').textContent = (gestureMode === 'setting' ? '修改手势密码' : '设置手势密码');
+  document.getElementById('gesture-sub').textContent = '请绘制新手势（至少 4 个点）';
+  document.getElementById('gesture-error').textContent = '';
+  showGestureButtons();
+  clearGestureDots();
+}
+
+function gestureReset() {
+  if (!confirm('确定要移除手势密码吗？\n移除后，下次打开将重新要求设置新手势密码。')) return;
+  localStorage.removeItem(GESTURE_KEY);
+  gestureState = 'set1';
+  gestureDraft = null;
+  document.getElementById('gesture-title').textContent = '设置手势密码';
+  document.getElementById('gesture-sub').textContent = '请绘制新手势（至少 4 个点）';
+  document.getElementById('gesture-error').textContent = '';
+  showGestureButtons();
+  clearGestureDots();
+  toast('手势密码已移除');
+}
+
+// 启动时初始化手势锁
+function initGestureLock() {
+  initGestureGrid();
+  var grid = document.getElementById('gesture-grid');
+
+  // 触摸/鼠标指针事件（兼容 iPhone 触屏与桌面调试）
+  grid.addEventListener('pointerdown', function (e) {
+    handleGestureStart();
+    handleGestureMove(e.clientX, e.clientY);
+    e.preventDefault();
+  });
+  grid.addEventListener('pointermove', function (e) {
+    if (gestureDrawing) handleGestureMove(e.clientX, e.clientY);
+  });
+  function finish(e) {
+    handleGestureEnd();
+  }
+  grid.addEventListener('pointerup', finish);
+  grid.addEventListener('pointerleave', function () {
+    if (gestureDrawing) handleGestureEnd();
+  });
+
+  var lockEl = document.getElementById('gesture-lock');
+  var stored = getGesture();
+  gestureMode = 'first';
+  if (!stored) {
+    // 无密码：不弹锁层，直接进入（手势锁改为手动设置）
+    lockEl.classList.add('hidden');
+    gestureState = null;
+  } else {
+    gestureState = 'unlock';
+    lockEl.classList.remove('hidden');
+    document.getElementById('gesture-title').textContent = '工程账目';
+    document.getElementById('gesture-sub').textContent = '请绘制手势解锁';
+    showGestureButtons();
+  }
+}
+
 /* ==================== 自动快照备份 ==================== */
 var SNAPSHOT_MAX = 20;
 
@@ -2164,6 +3057,7 @@ function restoreSnapshot() {
 openDB().then(function () {
   renderLedgerList();
   autoSnapshot();
+  initGestureLock();
 }).catch(function (err) {
   toast('数据库初始化失败：' + err.message);
 });
