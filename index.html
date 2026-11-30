@@ -310,7 +310,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <span class="ledger-badge" id="main-ledger-name"></span>
     <div style="display:flex;align-items:center;gap:6px">
       <button class="back" onclick="openWorkerModal()" style="font-size:15px">+ 工人</button>
-      <button class="back" onclick="openManageModal()" style="font-size:18px">⚙</button>
+      <button class="back" id="manage-open-btn" onclick="openManageModal()" style="font-size:18px">⚙</button>
     </div>
   </div>
 
@@ -717,7 +717,21 @@ var numpadTarget = null;
 
 function openNumpad(inputEl) {
   numpadTarget = inputEl;
-  document.getElementById('numpad').classList.add('show');
+  var pad = document.getElementById('numpad');
+  pad.classList.add('show');
+
+  // 键盘显示后，把输入框滚动到键盘上方，避免被遮挡
+  setTimeout(function () {
+    if (!numpadTarget) return;
+    var padH = pad.getBoundingClientRect().height;
+    var rect = numpadTarget.getBoundingClientRect();
+    var viewH = window.innerHeight;
+    // 输入框底边被键盘顶住时（或已在键盘下方），向上滚动一段距离，让输入框露在键盘之上
+    if (rect.bottom > viewH - padH) {
+      var delta = rect.bottom - (viewH - padH) + 16;
+      window.scrollBy(0, delta);
+    }
+  }, 30);
 }
 
 function closeNumpad() {
@@ -817,11 +831,21 @@ function openCalendarFromDay() {
 }
 
 /* ==================== 模式切换（主界面） ==================== */
+function updateManageBtnState() {
+  var btn = document.getElementById('manage-open-btn');
+  if (!btn) return;
+  var isRecord = viewMode === 'record';
+  btn.disabled = !isRecord;
+  btn.style.opacity = isRecord ? '1' : '0.35';
+  btn.style.cursor = isRecord ? 'pointer' : 'not-allowed';
+}
+
 function toggleViewMode() {
   viewMode = viewMode === 'record' ? 'view' : 'record';
   var btn = document.getElementById('view-toggle');
   btn.textContent = viewMode === 'record' ? '✏️' : '👁';
   document.getElementById('input-area').style.display = viewMode === 'record' ? 'block' : 'none';
+  updateManageBtnState();
   renderDayList();
 }
 
@@ -1146,6 +1170,7 @@ function renderMain() {
 
   document.getElementById('input-area').style.display = viewMode === 'record' ? 'block' : 'none';
   document.getElementById('view-toggle').textContent = viewMode === 'record' ? '✏️' : '👁';
+  updateManageBtnState();
 
   updateDateBtn();
   loadWorkersThenRenderAll();
@@ -1316,7 +1341,6 @@ function renderPie(workers, records) {
       '<span class="legend-name" onclick="openWorkerDetail(\'' + workerIds[n] + '\')">' + escapeHtml(labels[n]) + medal + '</span>' +
       '<span class="legend-hours">' + num(data[n]) + ' 小时</span>' +
       '<span class="legend-pct">' + pct + '%</span>' +
-      '<button class="legend-edit" onclick="openEditRateModal(\'' + workerIds[n] + '\')">⚙</button>' +
       '</div>';
   }
   document.getElementById('legend').innerHTML = legendHtml;
@@ -1404,6 +1428,10 @@ function openEditRateModal(workerId) {
 function closeEditRateModal() {
   document.getElementById('edit-rate-modal').classList.remove('show');
   editingWorkerId = null;
+  if (manageWasOpen) {
+    manageWasOpen = false;
+    openManageModal();
+  }
 }
 
 function saveWorkerRate() {
@@ -1451,6 +1479,7 @@ var manageWorkerTypeSel = {}; // workerId -> 当前选择的工种
 
 function openManageModal() {
   if (!currentLedger) return;
+  if (viewMode !== 'record') { toast('请先切换到记录模式'); return; }
   document.getElementById('manage-modal').classList.add('show');
   renderManageBody();
 }
@@ -1480,11 +1509,11 @@ function renderManageBody() {
       var typeName = getWorkerTypeName(w, workTypes) || '未设工种';
       html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f7f8fa">' +
         '<span class="legend-dot" style="background:' + (w.color || '#c0c8d4') + '"></span>' +
-        '<span style="flex:1;font-weight:600">' + escapeHtml(w.name) + '</span>' +
-        '<select onchange="changeWorkerType(\'' + w.id + '\',this.value)" style="font-size:13px;padding:5px;width:92px">' +
+        '<span onclick="renameWorker(\'' + w.id + '\')" style="flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;color:#1a1a1a" title="点击改名">' + escapeHtml(w.name) + '</span>' +
+        '<select onchange="changeWorkerType(\'' + w.id + '\',this.value)" style="font-size:13px;padding:5px;width:88px">' +
           workTypeOptions(workTypes, w.workTypeId) +
         '</select>' +
-        '<button class="btn-sm gray" style="padding:5px 8px;font-size:13px" onclick="editWorkerRateFromManage(\'' + w.id + '\')">改薪</button>' +
+        '<span onclick="editWorkerRateFromManage(\'' + w.id + '\')" style="font-size:14px;font-weight:600;color:#2563eb;cursor:pointer;white-space:nowrap;flex:0 0 auto">' + num(w.hourlyRate) + '元/时</span>' +
         '<button class="btn-sm red" style="padding:5px 8px;font-size:13px" onclick="deleteWorker(\'' + w.id + '\')">删</button>' +
         '</div>';
     }
@@ -1533,7 +1562,42 @@ function changeWorkerType(workerId, workTypeId) {
   });
 }
 
+function renameWorker(workerId) {
+  idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
+    var worker = null;
+    for (var i = 0; i < workers.length; i++) {
+      if (workers[i].id === workerId) { worker = workers[i]; break; }
+    }
+    if (!worker) { toast('工人不存在'); return; }
+
+    var newName = prompt('请输入工人新名字：', worker.name);
+    if (newName === null) return; // 取消
+    newName = newName.trim();
+    if (!newName) { toast('名字不能为空'); return; }
+    if (newName === worker.name) return; // 没变化
+
+    // 检查重名
+    for (var j = 0; j < workers.length; j++) {
+      if (workers[j].id !== workerId && workers[j].name === newName) {
+        toast('已存在同名工人「' + newName + '」');
+        return;
+      }
+    }
+
+    var oldName = worker.name;
+    worker.name = newName;
+    idbPut('workers', worker).then(function () {
+      loadWorkersThenRenderAll();
+      renderManageBody();
+      toast('已将「' + oldName + '」改名为「' + newName + '」');
+    });
+  });
+}
+
+var manageWasOpen = false;
+
 function editWorkerRateFromManage(workerId) {
+  manageWasOpen = true;
   closeManageModal();
   openEditRateModal(workerId);
 }
