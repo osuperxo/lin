@@ -290,17 +290,11 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 4px 18px">
     <h1 style="font-size:22px;margin:0;font-weight:700">工程账目</h1>
     <div style="display:flex;align-items:center;gap:6px">
-      <button class="btn-sm gray" onclick="openGestureSetting()" style="padding:9px 10px;font-size:14px">🔒</button>
+      <button class="btn-sm gray" onclick="openSettingsMenu()" style="padding:9px 12px;font-size:14px">⚙ 设置</button>
       <button class="btn-sm blue" onclick="openLedgerModal()">+ 新建账本</button>
     </div>
   </div>
   <div id="ledger-list"></div>
-
-  <div class="card" style="margin-top:20px">
-    <button class="btn-primary" style="background:#fff;color:#2563eb;border:1px solid #dbe4f0" onclick="exportAllLedgers()">📦 导出全部账本备份</button>
-    <button class="btn-primary" style="background:#fff;color:#6b7280;border:1px solid #e5e9f0;margin-top:10px" onclick="importAllLedgers()">📥 从备份恢复全部账本</button>
-    <button class="btn-primary" style="background:#fff;color:#6b7280;border:1px solid #e5e9f0;margin-top:10px" onclick="restoreSnapshot()">⏪ 从最近快照恢复</button>
-  </div>
 </div>
 
 <!-- ==================== 主界面 ==================== -->
@@ -484,6 +478,20 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <div class="modal-actions">
       <button class="btn-sm gray" onclick="closeLedgerModal()">取消</button>
       <button class="btn-sm blue" onclick="createLedger()">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 设置菜单 ==================== -->
+<div class="modal-bg" id="settings-menu-modal">
+  <div class="modal">
+    <h3>设置</h3>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button class="btn-sm blue" onclick="settingsOpenGesture()" style="padding:12px">🔒 手势密码</button>
+      <button class="btn-sm gray" onclick="settingsExport()" style="padding:12px">📦 导出全部账本备份</button>
+      <button class="btn-sm gray" onclick="settingsImport()" style="padding:12px">📥 从备份恢复全部账本</button>
+      <button class="btn-sm gray" onclick="settingsSnapshot()" style="padding:12px">⏪ 从最近快照恢复</button>
+      <button class="btn-sm gray" onclick="closeSettingsMenu()" style="padding:12px">取消</button>
     </div>
   </div>
 </div>
@@ -994,6 +1002,35 @@ function openLedgerMenu(id) {
 function closeLedgerMenu() {
   document.getElementById('ledger-menu-modal').classList.remove('show');
   menuLedgerId = null;
+}
+
+/* ==================== 设置菜单 ==================== */
+function openSettingsMenu() {
+  document.getElementById('settings-menu-modal').classList.add('show');
+}
+
+function closeSettingsMenu() {
+  document.getElementById('settings-menu-modal').classList.remove('show');
+}
+
+function settingsOpenGesture() {
+  closeSettingsMenu();
+  openGestureSetting();
+}
+
+function settingsExport() {
+  closeSettingsMenu();
+  exportAllLedgers();
+}
+
+function settingsImport() {
+  closeSettingsMenu();
+  importAllLedgers();
+}
+
+function settingsSnapshot() {
+  closeSettingsMenu();
+  restoreSnapshot();
 }
 
 function menuRename() {
