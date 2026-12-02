@@ -169,15 +169,16 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 }
 .main-head h1{font-size:20px;margin:0;font-weight:700}
 
-.pie-wrap{display:flex;gap:10px;align-items:center}
-.pie-box{flex:0 0 120px;height:120px;position:relative}
+.pie-wrap{display:flex;gap:30px;align-items:flex-start}
+.pie-left{flex:0 0 120px;display:flex;flex-direction:column;align-items:center}
+.pie-box{width:120px;height:120px;position:relative}
 .pie-box canvas{width:100%!important;height:100%!important}
 .pie-center{
   position:absolute;inset:0;display:flex;flex-direction:column;
   align-items:center;justify-content:center;pointer-events:none;
 }
-.pie-center b{font-size:18px;color:#1a1a1a;line-height:1.1}
-.pie-center span{font-size:10px;color:#8a94a6}
+.pie-center b{font-size:18px;color:var(--text);line-height:1.1}
+.pie-center span{font-size:10px;color:var(--muted)}
 
 /* 图例单列自适应高度 */
 .legend{
@@ -356,11 +357,17 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <button class="btn-sm gray" onclick="openSettleModal()" style="font-size:13px;padding:6px 12px">查看应结</button>
     </div>
     <div class="pie-wrap">
-      <div class="pie-box">
-        <canvas id="pie-canvas"></canvas>
-        <div class="pie-center">
-          <b id="pie-total">0</b>
-          <span>总工时</span>
+      <div class="pie-left">
+        <div class="pie-box">
+          <canvas id="pie-canvas"></canvas>
+          <div class="pie-center">
+            <b id="pie-total">0</b>
+            <span>总工时</span>
+          </div>
+        </div>
+        <div id="newyear-countdown" style="width:120px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;margin-top:12px;padding:8px 6px;background:var(--divider);border-radius:8px">
+          <span style="color:var(--text-3);font-size:12px">🧨 过年倒计时</span>
+          <span style="color:#dc2626;font-weight:700;font-size:15px;margin-top:2px" id="newyear-countdown-text"></span>
         </div>
       </div>
       <div class="legend" id="legend"></div>
@@ -378,6 +385,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
     </div>
 
     <div style="margin-bottom:8px" id="day-list"></div>
+    <div id="day-hours-total" style="display:none;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:4px;background:var(--divider);border-radius:8px;font-size:14px"></div>
   </div>
 
   <!-- 模块3：记录（独立卡片） -->
@@ -1503,7 +1511,34 @@ function renderMain() {
   updateManageBtnState();
 
   updateDateBtn();
+  updateNewYearCountdown();
   loadWorkersThenRenderAll();
+}
+
+function updateNewYearCountdown() {
+  // 春节（农历正月初一）公历日期表
+  var CNY = [
+    '2026-02-17', '2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03'
+  ];
+  var now = new Date();
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var target = null;
+  for (var i = 0; i < CNY.length; i++) {
+    var d = new Date(CNY[i] + 'T00:00:00');
+    if (d >= today) { target = d; break; }
+  }
+  var el = document.getElementById('newyear-countdown-text');
+  if (!el) return;
+  if (!target) {
+    el.textContent = '—';
+    return;
+  }
+  var diff = Math.round((target - today) / 86400000);
+  if (diff === 0) {
+    el.textContent = '今天就是春节！';
+  } else {
+    el.textContent = '还有 ' + diff + ' 天';
+  }
 }
 
 function loadWorkersThenRenderAll() {
@@ -2114,6 +2149,19 @@ function renderDayList() {
   var date = document.getElementById('rec-date').value || todayStr();
   getDayRecord(date, function (rec) {
     var box = document.getElementById('day-list');
+    var totalEl = document.getElementById('day-hours-total');
+
+    // 计算当日工时合计
+    var totalHours = 0;
+    if (rec && rec.items) {
+      for (var ti = 0; ti < rec.items.length; ti++) {
+        totalHours += num(rec.items[ti].hours);
+      }
+    }
+    if (totalEl) {
+      totalEl.innerHTML = '<span style="color:var(--text-3)">当日工时合计</span>' +
+        '<span style="color:var(--text);font-weight:700">' + num(totalHours) + ' 小时</span>';
+    }
 
     if (!rec || ((!rec.items || rec.items.length === 0) && !rec.progressIncome)) {
       box.innerHTML = '<div class="hint" style="grid-column:1 / -1">当天还没有记录</div>';
