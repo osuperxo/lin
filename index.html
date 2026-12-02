@@ -8,12 +8,73 @@
 <meta name="theme-color" content="#2563eb">
 <title>工程账目</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+// 尽早应用主题，避免深色用户闪白
+(function(){
+  var t = 'system';
+  try { t = localStorage.getItem('gongchengzhangmu_theme') || 'system'; } catch(e){}
+  if (t !== 'light' && t !== 'dark' && t !== 'system') t = 'system';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+/* ===== 主题变量（浅色默认） ===== */
+:root{
+  --bg:#f2f4f7;
+  --card:#ffffff;
+  --text:#1a1a1a;
+  --text-2:#374151;
+  --text-3:#6b7280;
+  --muted:#9aa3b2;
+  --border:#dfe3e8;
+  --input-bg:#fafbfc;
+  --gray-bg:#f0f2f5;
+  --gray-text:#555555;
+  --hover-bg:#e5e9f0;
+  --shadow:rgba(20,30,50,.05);
+  --divider:#f7f8fa;
+}
+/* 深色变量 */
+html[data-theme="dark"]{
+  --bg:#121417;
+  --card:#1e2226;
+  --text:#e8eaed;
+  --text-2:#c9cdd3;
+  --text-3:#9aa0a8;
+  --muted:#6b7280;
+  --border:#3a3f46;
+  --input-bg:#272b30;
+  --gray-bg:#2a2f35;
+  --gray-text:#aab0b6;
+  --hover-bg:#33383f;
+  --shadow:rgba(0,0,0,.35);
+  --divider:#262a2f;
+}
+/* 跟随系统：未显式指定暗色时，且系统为深色，则套用深色变量 */
+@media (prefers-color-scheme: dark){
+  html[data-theme="system"]{
+    --bg:#121417;
+    --card:#1e2226;
+    --text:#e8eaed;
+    --text-2:#c9cdd3;
+    --text-3:#9aa0a8;
+    --muted:#6b7280;
+    --border:#3a3f46;
+    --input-bg:#272b30;
+    --gray-bg:#2a2f35;
+    --gray-text:#aab0b6;
+    --hover-bg:#33383f;
+    --shadow:rgba(0,0,0,.35);
+    --divider:#262a2f;
+  }
+}
+
 html,body{margin:0;padding:0}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-  background:#f2f4f7;color:#1a1a1a;font-size:16px;
+  background:var(--bg);color:var(--text);font-size:16px;
   padding-bottom:30px;
   max-width:430px;
   margin:0 auto;
@@ -25,17 +86,17 @@ body{
 /* ===== 通用 ===== */
 .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px}
 .back{background:none;border:none;font-size:17px;color:#2563eb;padding:4px 0;font-family:inherit;cursor:pointer;white-space:nowrap}
-.pagetitle{font-size:18px;font-weight:600;flex:1}
+.pagetitle{font-size:18px;font-weight:600;flex:1;color:var(--text)}
 .ledger-badge{font-size:12px;background:#e8f0fe;color:#2563eb;padding:4px 10px;border-radius:12px;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
 
-.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(20,30,50,.05)}
-.card-title{font-size:15px;font-weight:600;margin-bottom:12px;color:#374151;display:flex;justify-content:space-between;align-items:center}
+.card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px var(--shadow)}
+.card-title{font-size:15px;font-weight:600;margin-bottom:12px;color:var(--text-2);display:flex;justify-content:space-between;align-items:center}
 
 input[type=text],input[type=number],input[type=date],select{
-  font-family:inherit;font-size:16px;border:1px solid #dfe3e8;border-radius:10px;
-  padding:10px 12px;background:#fafbfc;color:#1a1a1a;outline:none;width:100%;
+  font-family:inherit;font-size:16px;border:1px solid var(--border);border-radius:10px;
+  padding:10px 12px;background:var(--input-bg);color:var(--text);outline:none;width:100%;
 }
-input:focus,select:focus{border-color:#2563eb;background:#fff}
+input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .row{display:flex;gap:10px;margin-bottom:10px}
 .row>*{flex:1;min-width:0}
 
@@ -50,19 +111,19 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 }
 .btn-sm.blue{background:#2563eb;color:#fff}
 .btn-sm.red{background:#fef2f2;color:#dc2626}
-.btn-sm.gray{background:#f0f2f5;color:#555}
+.btn-sm.gray{background:var(--gray-bg);color:var(--gray-text)}
 .btn-sm:active{opacity:.8}
 
-.hint{text-align:center;color:#9aa3b2;font-size:14px;padding:14px 0}
-.empty{text-align:center;color:#9aa3b2;font-size:15px;padding:40px 0}
+.hint{text-align:center;color:var(--muted);font-size:14px;padding:14px 0}
+.empty{text-align:center;color:var(--muted);font-size:15px;padding:40px 0}
 
 /* ===== 账本列表 ===== */
 .ledger-item{
   display:flex;align-items:center;justify-content:space-between;
-  background:#fff;border-radius:14px;padding:18px 16px;margin-bottom:12px;
-  box-shadow:0 1px 4px rgba(20,30,50,.05);
+  background:var(--card);border-radius:14px;padding:18px 16px;margin-bottom:12px;
+  box-shadow:0 1px 4px var(--shadow);
 }
-.ledger-item .ln{font-size:17px;font-weight:600}
+.ledger-item .ln{font-size:17px;font-weight:600;color:var(--text)}
 .ledger-main{flex:1;min-width:0;cursor:pointer}
 .ledger-settings{
   background:none;border:none;font-size:20px;color:#c0c8d4;
@@ -178,8 +239,8 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 #page-calendar .topbar{max-width:430px;margin:0 auto 10px;padding:0 4px}
 #page-calendar .card{padding:12px;margin-bottom:10px}
 .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
-.cal-head b{font-size:15px}
-.cal-nav{background:#f0f2f5;border:none;border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;font-family:inherit}
+.cal-head b{font-size:15px;color:var(--text)}
+.cal-nav{background:var(--gray-bg);border:none;border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;font-family:inherit;color:var(--gray-text)}
 .cal-grid{
   display:grid;
   grid-template-columns:repeat(7,1fr);
@@ -187,7 +248,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   text-align:center;
   width:100%;
 }
-.cal-wd{font-size:11px;color:#9aa3b2;padding:3px 0;font-weight:500}
+.cal-wd{font-size:11px;color:var(--muted);padding:3px 0;font-weight:500}
 .cal-day{
   aspect-ratio:1;
   display:flex;
@@ -196,7 +257,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   justify-content:center;
   font-size:12px;
   border-radius:6px;
-  color:#1a1a1a;
+  color:var(--text);
   cursor:pointer;
   position:relative;
   gap:1px;
@@ -212,11 +273,11 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 .cal-legend{display:flex;gap:10px;justify-content:center;margin-top:12px}
 .cal-entry{
   display:flex;align-items:center;gap:5px;
-  background:#f7f8fa;border:none;border-radius:8px;
+  background:var(--divider);border:none;border-radius:8px;
   padding:9px 14px;font-size:13px;font-family:inherit;
-  color:#374151;cursor:pointer;
+  color:var(--text-2);cursor:pointer;
 }
-.cal-entry:active{background:#e5e9f0}
+.cal-entry:active{background:var(--hover-bg)}
 
 /* ===== 统计卡片 ===== */
 .stat-box{display:flex;gap:10px}
@@ -232,8 +293,8 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   align-items:center;justify-content:center;z-index:1000;padding:24px;
 }
 .modal-bg.show{display:flex}
-.modal{background:#fff;border-radius:16px;padding:22px;width:100%;max-width:340px}
-.modal h3{margin:0 0 16px;font-size:18px}
+.modal{background:var(--card);border-radius:16px;padding:22px;width:100%;max-width:340px;color:var(--text)}
+.modal h3{margin:0 0 16px;font-size:18px;color:var(--text)}
 .modal .row{margin-bottom:12px}
 .modal-actions{display:flex;gap:10px;margin-top:6px}
 .modal-actions button{flex:1}
@@ -270,6 +331,9 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
       <button class="btn-sm gray" onclick="openSettingsMenu()" style="padding:9px 12px;font-size:14px">⚙ 设置</button>
       <button class="btn-sm blue" onclick="openLedgerModal()">+ 新建账本</button>
     </div>
+  </div>
+  <div id="ledger-archive-toggle" style="display:flex;align-items:center;justify-content:flex-end;margin:0 4px 10px">
+    <button class="btn-sm gray" onclick="toggleShowArchived()" style="padding:6px 12px;font-size:13px" id="archive-toggle-btn">📦 查看归档</button>
   </div>
   <div id="ledger-list"></div>
 </div>
@@ -309,7 +373,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
       <span>今日明细</span>
       <div style="display:flex;align-items:center;gap:6px">
         <input type="date" id="rec-date" style="display:none" onchange="renderDayList()">
-        <button class="btn-sm gray" id="date-btn" onclick="openCalendarFromDay()" style="padding:6px 10px;font-size:14px">📅 今天</button>
+        <button class="btn-sm gray" id="date-btn" onclick="openCalendarFromDay()" style="padding:6px 10px;font-size:14px">🗓️ 今天</button>
       </div>
     </div>
 
@@ -362,11 +426,11 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
       <button class="cal-entry" onclick="go('stat-advance')">
         <span class="dot" style="background:#16a34a"></span> 借支
       </button>
-      <button class="cal-entry" onclick="go('stat-income')">
-        <span class="dot" style="background:#dc2626"></span> 进度款
-      </button>
       <button class="cal-entry" onclick="go('stat-worktype')">
         <span class="dot" style="background:#7c3aed"></span> 工种
+      </button>
+      <button class="cal-entry" onclick="go('stat-income')">
+        <span class="dot" style="background:#dc2626"></span> 进度款
       </button>
     </div>
   </div>
@@ -375,7 +439,7 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 <!-- ==================== 日期详情页 ==================== -->
 <div id="page-daydetail" class="page">
   <div class="topbar">
-    <button class="back" onclick="go('main')">‹ 返回</button>
+    <button class="back" onclick="goBackFromDayDetail()">‹ 返回</button>
     <span class="pagetitle" id="dd-title">今日明细</span>
     <button class="btn-sm gray" id="dd-view-toggle" onclick="toggleDayDetailMode()" style="padding:6px 10px;font-size:15px">👁</button>
   </div>
@@ -477,10 +541,40 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <h3>设置</h3>
     <div style="display:flex;flex-direction:column;gap:10px">
       <button class="btn-sm blue" onclick="settingsOpenGesture()" style="padding:12px">🔒 手势密码</button>
+      <button class="btn-sm gray" onclick="settingsOpenTheme()" style="padding:12px">🎨 主题</button>
+      <button class="btn-sm gray" onclick="settingsOpenRemind()" style="padding:12px">⏰ 定时提醒</button>
       <button class="btn-sm gray" onclick="settingsExport()" style="padding:12px">📦 导出全部账本备份</button>
       <button class="btn-sm gray" onclick="settingsImport()" style="padding:12px">📥 从备份恢复全部账本</button>
       <button class="btn-sm gray" onclick="settingsSnapshot()" style="padding:12px">⏪ 从最近快照恢复</button>
       <button class="btn-sm gray" onclick="closeSettingsMenu()" style="padding:12px">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 主题弹窗 ==================== -->
+<div class="modal-bg" id="theme-modal">
+  <div class="modal">
+    <h3>主题</h3>
+    <div id="theme-options" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+</div>
+
+<!-- ==================== 定时提醒弹窗 ==================== -->
+<div class="modal-bg" id="remind-modal">
+  <div class="modal">
+    <h3>定时提醒</h3>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <span style="font-size:15px">开启每日提醒</span>
+      <input type="checkbox" id="remind-enable" onchange="onRemindEnableChange()" style="width:20px;height:20px">
+    </div>
+    <div class="row" style="align-items:center">
+      <span style="flex:0 0 auto;font-size:15px">提醒时间</span>
+      <input type="time" id="remind-time" style="flex:1">
+    </div>
+    <div class="hint" style="font-size:12px;padding:6px 0">App 打开期间到点会弹提醒；若要关闭 App 后也提醒，请配合 iOS 快捷指令（见说明）。</div>
+    <div class="modal-actions">
+      <button class="btn-sm gray" onclick="closeRemindModal()">取消</button>
+      <button class="btn-sm blue" onclick="saveRemind()">保存</button>
     </div>
   </div>
 </div>
@@ -492,7 +586,12 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <div style="display:flex;flex-direction:column;gap:10px">
       <button class="btn-sm blue" onclick="menuExportExcel()" style="padding:12px">导出 Excel</button>
       <button class="btn-sm blue" onclick="menuRename()" style="padding:12px">重命名</button>
+      <div style="display:flex;gap:10px">
+        <button class="btn-sm gray" onclick="menuMove(-1)" style="padding:12px;flex:1">↑ 上移</button>
+        <button class="btn-sm gray" onclick="menuMove(1)" style="padding:12px;flex:1">↓ 下移</button>
+      </div>
       <button class="btn-sm gray" onclick="menuCopy()" style="padding:12px">复制账本</button>
+      <button class="btn-sm gray" id="menu-archive-btn" onclick="menuArchive()" style="padding:12px">🗄 归档</button>
       <button class="btn-sm red" onclick="menuDelete()" style="padding:12px">删除账本</button>
       <button class="btn-sm gray" onclick="closeLedgerMenu()" style="padding:12px">取消</button>
     </div>
@@ -587,8 +686,10 @@ var editingWorkerId = null;
 var viewMode = 'view';
 var ddDate = null;
 var ddViewMode = 'view';
+var ddBackPage = 'calendar'; // 当日明细返回来源：calendar / stat-hours / stat-advance / stat-income
 var renamingLedgerId = null;
 var menuLedgerId = null;
+var showArchived = false; // 账本列表是否显示已归档账本
 
 var COLORS = [
   '#2563eb', '#16a34a', '#dc2626', '#d97706', '#7c3aed',
@@ -721,17 +822,13 @@ function getWorkerTypeName(worker, workTypes) {
   return '';
 }
 
-// 工人 id -> 工种名称 的缓存，供工种 label 快速查询
-var WORK_TYPE_CACHE = {};
 // 工人 id -> 工种 id 的缓存，供工种下拉默认选中
 var WORK_TYPE_ID_CACHE = {};
 
 function refreshWorkTypeCache(workers) {
   getWorkTypes().then(function (workTypes) {
-    WORK_TYPE_CACHE = {};
     WORK_TYPE_ID_CACHE = {};
     for (var i = 0; i < workers.length; i++) {
-      WORK_TYPE_CACHE[workers[i].id] = getWorkerTypeName(workers[i], workTypes);
       WORK_TYPE_ID_CACHE[workers[i].id] = workers[i].workTypeId || '';
     }
   });
@@ -749,27 +846,14 @@ function syncWorkTypeSelect(workerSelectId, workTypeSelectId) {
   }
 }
 
-function updateWorkTypeLabel(selectId, labelId) {
-  var sel = document.getElementById(selectId);
-  var label = document.getElementById(labelId);
-  if (!sel || !label) return;
-  var workerId = sel.value;
-  var name = WORK_TYPE_CACHE[workerId] || '';
-  label.textContent = name || '工种';
-  label.style.color = name ? '#374151' : '#9aa3b2';
-}
 
 /* ==================== 日期按钮 ==================== */
 function updateDateBtn() {
   var date = document.getElementById('rec-date').value || todayStr();
   var btn = document.getElementById('date-btn');
   if (!btn) return;
-  if (date === todayStr()) {
-    btn.textContent = '📅 今天';
-  } else {
-    var parts = date.split('-');
-    btn.textContent = '📅 ' + Number(parts[1]) + '月' + Number(parts[2]) + '日';
-  }
+  var parts = date.split('-');
+  btn.textContent = '🗓️ ' + Number(parts[1]) + '月' + Number(parts[2]) + '日';
 }
 
 function openCalendarFromDay() {
@@ -777,16 +861,24 @@ function openCalendarFromDay() {
 }
 
 /* ==================== 模式切换（主界面） ==================== */
+function isCurrentLedgerArchived() {
+  return !!(currentLedger && currentLedger.archived);
+}
+
 function updateManageBtnState() {
   var btn = document.getElementById('manage-open-btn');
   if (!btn) return;
-  var isRecord = viewMode === 'record';
+  var isRecord = viewMode === 'record' && !isCurrentLedgerArchived();
   btn.disabled = !isRecord;
   btn.style.opacity = isRecord ? '1' : '0.35';
   btn.style.cursor = isRecord ? 'pointer' : 'not-allowed';
 }
 
 function toggleViewMode() {
+  if (isCurrentLedgerArchived()) {
+    toast('该账本已归档，无法编辑');
+    return;
+  }
   viewMode = viewMode === 'record' ? 'view' : 'record';
   var btn = document.getElementById('view-toggle');
   btn.textContent = viewMode === 'record' ? '✏️' : '👁';
@@ -839,26 +931,38 @@ function renderLedgerList() {
       Promise.all(backfillTasks);
     }
 
+    // 过滤：默认隐藏已归档
+    var visible = list.filter(function (l) { return showArchived ? true : !l.archived; });
+
+    // 更新归档切换按钮
+    var toggleBtn = document.getElementById('archive-toggle-btn');
+    if (toggleBtn) {
+      toggleBtn.textContent = showArchived ? '📦 查看未归档' : '📦 查看归档';
+    }
+
     var box = document.getElementById('ledger-list');
-    if (!list.length) {
-      box.innerHTML = '<div class="empty">还没有账本，点击右上角“新建账本”开始</div>';
+    if (!visible.length) {
+      box.innerHTML = '<div class="empty">' + (showArchived ? '暂无归档账本' : '还没有账本，点击右上角“新建账本”开始') + '</div>';
       return;
     }
     var html = '';
-    for (var j = 0; j < list.length; j++) {
-      var l = list[j];
-      var upBtn = j > 0 ? '<button class="ledger-move" onclick="event.stopPropagation();moveLedger(\'' + l.id + '\',-1)">↑</button>' : '<span class="ledger-move-holder"></span>';
-      var downBtn = j < list.length - 1 ? '<button class="ledger-move" onclick="event.stopPropagation();moveLedger(\'' + l.id + '\',1)">↓</button>' : '<span class="ledger-move-holder"></span>';
-      html += '<div class="ledger-item">' +
+    for (var j = 0; j < visible.length; j++) {
+      var l = visible[j];
+      var archivedTag = l.archived ? ' <span style="font-size:11px;color:#9aa3b2;font-weight:400">（已归档）</span>' : '';
+      html += '<div class="ledger-item"' + (l.archived ? ' style="opacity:.65"' : '') + '>' +
         '<div class="ledger-main" onclick="enterLedger(\'' + l.id + '\')">' +
-          '<div class="ln">' + escapeHtml(l.name) + '</div>' +
+          '<div class="ln">' + escapeHtml(l.name) + archivedTag + '</div>' +
         '</div>' +
-        '<div class="ledger-move-group">' + upBtn + downBtn + '</div>' +
         '<button class="ledger-settings" onclick="event.stopPropagation();openLedgerMenu(\'' + l.id + '\')">⚙</button>' +
       '</div>';
     }
     box.innerHTML = html;
   });
+}
+
+function toggleShowArchived() {
+  showArchived = !showArchived;
+  renderLedgerList();
 }
 
 function moveLedger(id, dir) {
@@ -904,7 +1008,7 @@ function createLedger() {
     for (var i = 0; i < list.length; i++) {
       if ((list[i].order || 0) > maxOrder) maxOrder = list[i].order || 0;
     }
-    var ledger = { id: uid(), name: name, createdAt: Date.now(), order: maxOrder + 1 };
+    var ledger = { id: uid(), name: name, createdAt: Date.now(), order: maxOrder + 1, archived: false };
     idbPut('ledgers', ledger).then(function () {
       closeLedgerModal();
       renderLedgerList();
@@ -919,6 +1023,10 @@ function enterLedger(id) {
       if (list[i].id === id) { currentLedger = list[i]; break; }
     }
     if (!currentLedger) { toast('账本不存在'); return; }
+    // 归档账本强制查看模式
+    if (currentLedger.archived) {
+      viewMode = 'view';
+    }
     go('main');
   });
 }
@@ -933,6 +1041,10 @@ function openLedgerMenu(id) {
     if (!ledger) { toast('账本不存在'); return; }
     menuLedgerId = id;
     document.getElementById('ledger-menu-title').textContent = ledger.name;
+    var archBtn = document.getElementById('menu-archive-btn');
+    if (archBtn) {
+      archBtn.textContent = ledger.archived ? '🗄 取消归档' : '🗄 归档';
+    }
     document.getElementById('ledger-menu-modal').classList.add('show');
   });
 }
@@ -1017,16 +1129,210 @@ function settingsSnapshot() {
   restoreSnapshot();
 }
 
+/* ==================== 主题 ==================== */
+var THEME_KEY = 'gongchengzhangmu_theme';
+
+function getTheme() {
+  try { return localStorage.getItem(THEME_KEY) || 'system'; } catch (e) { return 'system'; }
+}
+
+function applyTheme(theme) {
+  if (theme !== 'light' && theme !== 'dark' && theme !== 'system') theme = 'system';
+  document.documentElement.setAttribute('data-theme', theme);
+  try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+}
+
+function initTheme() {
+  applyTheme(getTheme());
+}
+
+function clearAppBadge() {
+  // 清除主屏幕 App 图标的角标数字（PWA Badging API）
+  try {
+    if (navigator.clearAppBadge) {
+      navigator.clearAppBadge().catch(function () {});
+    } else if (navigator.setAppBadge) {
+      navigator.setAppBadge(0).catch(function () {});
+    }
+  } catch (e) {}
+}
+
+function setTheme(theme) {
+  applyTheme(theme);
+  closeThemeModal();
+  toast('主题已切换');
+}
+
+function openThemeModal() {
+  var cur = getTheme();
+  var items = [
+    { k: 'light', label: '浅色' },
+    { k: 'dark', label: '深色' },
+    { k: 'system', label: '跟随系统' }
+  ];
+  var html = '';
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    var cur2 = cur === it.k;
+    html += '<button class="btn-sm ' + (cur2 ? 'blue' : 'gray') + '" onclick="setTheme(\'' + it.k + '\')" style="padding:12px">' +
+      it.label + (cur2 ? ' ✓' : '') + '</button>';
+  }
+  html += '<button class="btn-sm gray" onclick="closeThemeModal()" style="padding:12px">取消</button>';
+  document.getElementById('theme-options').innerHTML = html;
+  document.getElementById('theme-modal').classList.add('show');
+}
+
+function closeThemeModal() {
+  document.getElementById('theme-modal').classList.remove('show');
+}
+
+function settingsOpenTheme() {
+  closeSettingsMenu();
+  openThemeModal();
+}
+
+/* ==================== 定时提醒 ==================== */
+var REMIND_ENABLE_KEY = 'gongchengzhangmu_remind_enable';
+var REMIND_TIME_KEY = 'gongchengzhangmu_remind_time';
+var REMIND_LAST_KEY = 'gongchengzhangmu_remind_last';
+
+function getRemindEnabled() {
+  try { return localStorage.getItem(REMIND_ENABLE_KEY) === '1'; } catch (e) { return false; }
+}
+function getRemindTime() {
+  try { return localStorage.getItem(REMIND_TIME_KEY) || ''; } catch (e) { return ''; }
+}
+function setRemindEnabled(v) {
+  try { localStorage.setItem(REMIND_ENABLE_KEY, v ? '1' : '0'); } catch (e) {}
+}
+function setRemindTime(t) {
+  try { localStorage.setItem(REMIND_TIME_KEY, t); } catch (e) {}
+}
+
+function settingsOpenRemind() {
+  closeSettingsMenu();
+  document.getElementById('remind-enable').checked = getRemindEnabled();
+  document.getElementById('remind-time').value = getRemindTime();
+  document.getElementById('remind-modal').classList.add('show');
+}
+
+function closeRemindModal() {
+  document.getElementById('remind-modal').classList.remove('show');
+}
+
+function onRemindEnableChange() {
+  // 占位：开关变化时无需即时处理，保存时统一处理
+}
+
+function saveRemind() {
+  var enabled = document.getElementById('remind-enable').checked;
+  var t = document.getElementById('remind-time').value;
+  if (enabled && !t) { toast('请设置提醒时间'); return; }
+  setRemindEnabled(enabled);
+  if (t) setRemindTime(t);
+  closeRemindModal();
+  toast(enabled ? ('已开启每日 ' + t + ' 提醒') : '已关闭定时提醒');
+}
+
+// 检查是否到点提醒（App 打开期间每分钟检查一次）
+function checkRemind() {
+  if (!getRemindEnabled()) return;
+  var t = getRemindTime();
+  if (!t) return;
+  var now = new Date();
+  var hh = pad(now.getHours());
+  var mm = pad(now.getMinutes());
+  var cur = hh + ':' + mm;
+  if (cur !== t) return; // 未到点
+
+  var todayStr2 = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  try {
+    if (localStorage.getItem(REMIND_LAST_KEY) === todayStr2) return; // 今天已提醒过
+  } catch (e) {}
+  try { localStorage.setItem(REMIND_LAST_KEY, todayStr2); } catch (e) {}
+
+  // 弹应用内提醒 + 提示音（可选）
+  remindAlert();
+}
+
+function remindAlert() {
+  var t = getRemindTime();
+  toast('⏰ ' + t + ' 到了，记得记账哦');
+  // 尝试震动（iOS 可能不支持）
+  try { if (navigator.vibrate) navigator.vibrate(300); } catch (e) {}
+  // 尝试播放短暂提示音
+  tryPlayBeep();
+}
+
+function tryPlayBeep() {
+  try {
+    var ctx = window._remindAudioCtx;
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      window._remindAudioCtx = ctx;
+    }
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = 880;
+    gain.gain.value = 0.15;
+    osc.type = 'sine';
+    osc.start();
+    osc.stop(ctx.currentTime + 0.4);
+  } catch (e) {}
+}
+
+var REMIND_TIMER = null;
+function startRemindTimer() {
+  if (REMIND_TIMER) clearInterval(REMIND_TIMER);
+  REMIND_TIMER = setInterval(checkRemind, 30000); // 每 30 秒检查一次
+}
+
 function menuRename() {
   var id = menuLedgerId;
   closeLedgerMenu();
   renameLedger(id);
 }
 
+function menuMove(dir) {
+  var id = menuLedgerId;
+  if (!id) { toast('账本不存在'); return; }
+  closeLedgerMenu();
+  moveLedger(id, dir);
+}
+
 function menuCopy() {
   var id = menuLedgerId;
   closeLedgerMenu();
   copyLedger(id);
+}
+
+function menuArchive() {
+  var id = menuLedgerId;
+  if (!id) { toast('账本不存在'); return; }
+  closeLedgerMenu();
+  idbGetAll('ledgers').then(function (list) {
+    var ledger = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { ledger = list[i]; break; }
+    }
+    if (!ledger) { toast('账本不存在'); return; }
+    var targetArchived = !ledger.archived;
+    if (targetArchived) {
+      if (!confirm('确定归档账本「' + ledger.name + '」吗？\n归档后该账本将变为只读，不可再记录或修改。')) return;
+    }
+    ledger.archived = targetArchived;
+    idbPut('ledgers', ledger).then(function () {
+      if (currentLedger && currentLedger.id === id) {
+        currentLedger.archived = targetArchived;
+      }
+      renderLedgerList();
+      toast(targetArchived ? '账本「' + ledger.name + '」已归档' : '账本「' + ledger.name + '」已取消归档');
+    });
+  });
 }
 
 function menuExportExcel() {
@@ -1182,15 +1488,18 @@ function copyLedger(id) {
 /* ==================== 主界面渲染 ==================== */
 function renderMain() {
   if (!currentLedger) { go('ledgers'); return; }
-  document.getElementById('main-ledger-name').textContent = currentLedger.name;
+  var archived = isCurrentLedgerArchived();
+  if (archived) viewMode = 'view';
+  document.getElementById('main-ledger-name').textContent = currentLedger.name + (archived ? '（已归档）' : '');
   document.getElementById('rec-date').value = todayStr();
 
   var now = new Date();
   calYear = now.getFullYear();
   calMonth = now.getMonth();
 
-  document.getElementById('input-area').style.display = viewMode === 'record' ? 'block' : 'none';
+  document.getElementById('input-area').style.display = (viewMode === 'record' && !archived) ? 'block' : 'none';
   document.getElementById('view-toggle').textContent = viewMode === 'record' ? '✏️' : '👁';
+  document.getElementById('view-toggle').style.opacity = archived ? '0.35' : '1';
   updateManageBtnState();
 
   updateDateBtn();
@@ -1417,14 +1726,14 @@ function openWorkerDetail(workerId) {
           '<span style="color:#6b7280">' + d.date + '</span>' +
           '<span>' +
             (d.hours > 0 ? '<span style="color:#f59e0b;margin-right:12px">' + d.hours + '小时</span>' : '') +
-            (d.advance > 0 ? '<span style="color:#16a34a">借 ' + d.advance + '</span>' : '') +
+            (d.advance > 0 ? '<span style="color:#16a34a">借支 ' + d.advance + '</span>' : '') +
           '</span>' +
           '</div>';
       }
       html += '<div style="display:flex;justify-content:space-between;padding:10px 0;font-size:14px;font-weight:600;border-top:1px dashed #e5e9f0;margin-top:4px">' +
         '<span>合计</span>' +
         '<span><span style="color:#f59e0b;margin-right:12px">' + num(totalH) + '小时</span>' +
-        '<span style="color:#16a34a">借 ' + num(totalA) + '</span></span>' +
+        '<span style="color:#16a34a">借支 ' + num(totalA) + '</span></span>' +
         '</div>';
     }
     document.getElementById('wd-body').innerHTML = html;
@@ -1502,10 +1811,9 @@ function saveWorkerRate() {
 }
 
 /* ==================== 工人与工种管理 ==================== */
-var manageWorkerTypeSel = {}; // workerId -> 当前选择的工种
-
 function openManageModal() {
   if (!currentLedger) return;
+  if (isCurrentLedgerArchived()) { toast('该账本已归档，无法编辑'); return; }
   if (viewMode !== 'record') { toast('请先切换到记录模式'); return; }
   document.getElementById('manage-modal').classList.add('show');
   renderManageBody();
@@ -1719,7 +2027,9 @@ function openSettleModal() {
     for (var i = 0; i < workers.length; i++) {
       stat[workers[i].id] = { name: workers[i].name, hours: 0, wage: 0, advance: 0, color: workers[i].color };
     }
+    var incomeTotal = 0;
     for (var j = 0; j < records.length; j++) {
+      incomeTotal += num(records[j].progressIncome);
       var items = records[j].items || [];
       for (var k = 0; k < items.length; k++) {
         var it = items[k];
@@ -1750,12 +2060,12 @@ function openSettleModal() {
         var p = list[m];
         var settle = num(p.wage - p.advance);
         var color = p.color || '#c0c8d4';
-        html += '<div style="padding:10px 0 10px 8px;border-bottom:1px solid #f7f8fa;border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.06) + ';border-radius:6px;margin-bottom:4px">' +
+        html += '<div style="padding:10px 0 10px 8px;border-bottom:1px solid var(--divider);border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.06) + ';border-radius:6px;margin-bottom:4px">' +
           '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
             '<b style="font-size:15px">' + escapeHtml(p.name) + '</b>' +
             '<b style="font-size:15px;color:#dc2626">' + num(settle) + ' 元</b>' +
           '</div>' +
-          '<div style="display:flex;gap:16px;font-size:13px;color:#8a94a6;margin-top:4px">' +
+          '<div style="display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:4px">' +
             '<span>小时 <span style="color:#f59e0b;font-weight:600">' + num(p.hours) + '</span></span>' +
             '<span>工资 ' + num(p.wage) + '</span>' +
             '<span>借支 <span style="color:#16a34a;font-weight:600">' + num(p.advance) + '</span></span>' +
@@ -1763,18 +2073,18 @@ function openSettleModal() {
           '</div>';
       }
 
-      html += '<div style="margin-top:8px;padding:12px 10px;background:#f7f8fa;border-radius:8px">' +
-        '<div style="font-size:14px;font-weight:600;margin-bottom:6px">合计统计</div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:13px;color:#6b7280;padding:3px 0">' +
+      html += '<div style="margin-top:8px;padding:12px 10px;background:var(--divider);border-radius:8px">' +
+        '<div style="font-size:14px;font-weight:600;margin-bottom:6px;color:var(--text-2)">合计统计</div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-3);padding:3px 0">' +
           '<span>总工时</span><span style="color:#f59e0b;font-weight:600">' + num(sumHours) + ' 小时</span>' +
         '</div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:13px;color:#6b7280;padding:3px 0">' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-3);padding:3px 0">' +
           '<span>总工资</span><span>' + num(sumWage) + ' 元</span>' +
         '</div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:13px;color:#6b7280;padding:3px 0">' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-3);padding:3px 0">' +
           '<span>总借支</span><span style="color:#16a34a;font-weight:600">' + num(sumAdvance) + ' 元</span>' +
         '</div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;padding:6px 0 0;border-top:1px solid #e5e9f0;margin-top:4px">' +
+        '<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;padding:6px 0 0;border-top:1px solid var(--border);margin-top:4px;color:var(--text)">' +
           '<span>应结工资合计</span><span style="color:#dc2626">' + num(sumSettle) + ' 元</span>' +
         '</div>' +
       '</div>';
@@ -1908,16 +2218,30 @@ function editItemField(recId, workerId, field) {
 }
 
 /* ==================== 日期详情页 ==================== */
-function openDayDetail(dateStr, mode) {
+function openDayDetail(dateStr, mode, backPage) {
   ddDate = dateStr;
   ddViewMode = mode || 'view';
+  // 归档账本强制查看模式
+  if (isCurrentLedgerArchived()) ddViewMode = 'view';
+  ddBackPage = backPage || 'calendar';
   document.getElementById('dd-title').textContent = fmtDateShort(dateStr);
   document.getElementById('dd-view-toggle').textContent = ddViewMode === 'record' ? '✏️' : '👁';
+  document.getElementById('dd-view-toggle').style.opacity = isCurrentLedgerArchived() ? '0.35' : '1';
   document.getElementById('dd-input-area').style.display = ddViewMode === 'record' ? 'block' : 'none';
   go('daydetail');
 }
 
+function goBackFromDayDetail() {
+  var back = ddBackPage || 'calendar';
+  if (back === 'stat-hours' || back === 'stat-advance' || back === 'stat-income') {
+    go(back);
+  } else {
+    go('calendar');
+  }
+}
+
 function toggleDayDetailMode() {
+  if (isCurrentLedgerArchived()) { toast('该账本已归档，无法编辑'); return; }
   ddViewMode = ddViewMode === 'record' ? 'view' : 'record';
   document.getElementById('dd-view-toggle').textContent = ddViewMode === 'record' ? '✏️' : '👁';
   document.getElementById('dd-input-area').style.display = ddViewMode === 'record' ? 'block' : 'none';
@@ -2354,7 +2678,7 @@ function renderStatHours() {
       listHtml += '<div class="hint">暂无工时记录</div>';
     } else {
       for (var m = 0; m < dates.length; m++) {
-        listHtml += '<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
+        listHtml += '<div onclick="openDayDetail(\'' + dates[m] + '\',\'view\',\'stat-hours\')" style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px;cursor:pointer">' +
           '<span style="color:#6b7280">' + dates[m] + '</span>' +
           '<span style="color:#f59e0b;font-weight:600">' + num(byDate[dates[m]]) + ' 小时</span>' +
           '</div>';
@@ -2405,7 +2729,7 @@ function renderStatAdvance() {
       listHtml += '<div class="hint">暂无借支记录</div>';
     } else {
       for (var m = 0; m < dates.length; m++) {
-        listHtml += '<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
+        listHtml += '<div onclick="openDayDetail(\'' + dates[m] + '\',\'view\',\'stat-advance\')" style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px;cursor:pointer">' +
           '<span style="color:#6b7280">' + dates[m] + '</span>' +
           '<span style="color:#16a34a;font-weight:600">' + num(byDate[dates[m]]) + ' 元</span>' +
           '</div>';
@@ -2441,7 +2765,7 @@ function renderStatIncome() {
       listHtml += '<div class="hint">暂无进度款记录</div>';
     } else {
       for (var k = 0; k < list.length; k++) {
-        listHtml += '<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
+        listHtml += '<div onclick="openDayDetail(\'' + list[k].date + '\',\'view\',\'stat-income\')" style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px;cursor:pointer">' +
           '<span style="color:#6b7280">' + list[k].date + '</span>' +
           '<span style="color:#dc2626;font-weight:600">+' + list[k].amount + ' 元</span>' +
           '</div>';
@@ -2652,7 +2976,7 @@ function exportLedgerExcel(ledgerId, ledgerName) {
         for (var j = 0; j < items.length; j++) {
           var it = items[j];
           var wk = wmap[it.workerId];
-          var wname = wk ? wk.name : '已删除工人';
+          var wname = (it.workerName && it.workerName.trim()) ? it.workerName : (wk ? wk.name : '已删除工人');
           var iwt = it.workTypeName || (wk ? getWorkerTypeName(wk, workTypes) : '') || '';
           var h = num(it.hours);
           var wage = num(it.wage);
@@ -3266,6 +3590,9 @@ function restoreSnapshot() {
 }
 
 /* ==================== 启动 ==================== */
+initTheme();
+clearAppBadge();
+startRemindTimer();
 openDB().then(function () {
   renderLedgerList();
   autoSnapshot();
