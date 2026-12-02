@@ -69,13 +69,13 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   padding:4px 8px;cursor:pointer;flex:0 0 auto;
 }
 .ledger-settings:active{color:#2563eb}
-.ledger-move-group{display:flex;flex-direction:column;gap:2px;flex:0 0 auto;margin-right:6px}
+.ledger-move-group{display:flex;flex-direction:row;gap:4px;flex:0 0 auto;margin-right:6px}
 .ledger-move{
-  background:#f0f2f5;border:none;color:#556;font-size:13px;width:30px;height:20px;
+  background:#f0f2f5;border:none;color:#556;font-size:13px;width:26px;height:26px;
   border-radius:4px;cursor:pointer;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;
 }
 .ledger-move:active{background:#e5e9f0;color:#2563eb}
-.ledger-move-holder{width:30px;height:20px;display:inline-block}
+.ledger-move-holder{width:26px;height:26px;display:inline-block}
 
 /* ===== 手势密码锁 ===== */
 .gesture-lock{
@@ -278,9 +278,9 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
 <div id="page-main" class="page">
   <div class="main-head">
     <button class="back" onclick="go('ledgers')">‹ 账本</button>
-    <span class="ledger-badge" id="main-ledger-name"></span>
+    <span class="ledger-badge" id="main-ledger-name" onclick="openLedgerSwitch()" style="cursor:pointer" title="点击切换账本"></span>
     <div style="display:flex;align-items:center;gap:6px">
-      <button class="back" onclick="openWorkerModal()" style="font-size:15px">+ 工人</button>
+      <button class="back" id="view-toggle" onclick="toggleViewMode()" style="font-size:18px">👁</button>
       <button class="back" id="manage-open-btn" onclick="openManageModal()" style="font-size:18px">⚙</button>
     </div>
   </div>
@@ -310,7 +310,6 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
       <div style="display:flex;align-items:center;gap:6px">
         <input type="date" id="rec-date" style="display:none" onchange="renderDayList()">
         <button class="btn-sm gray" id="date-btn" onclick="openCalendarFromDay()" style="padding:6px 10px;font-size:14px">📅 今天</button>
-        <button class="btn-sm gray" id="view-toggle" onclick="toggleViewMode()" style="padding:6px 10px;font-size:15px">✏️</button>
       </div>
     </div>
 
@@ -322,7 +321,8 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <div class="card-title">记录</div>
 
     <div class="row">
-      <select id="worker-select-hours"></select>
+      <select id="worker-select-hours" onchange="syncWorkTypeSelect('worker-select-hours','worker-select-worktype')"></select>
+      <select id="worker-select-worktype" onchange=""></select>
       <input type="text" id="hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="addHoursRecord()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
     </div>
@@ -387,7 +387,8 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
   <div class="card" id="dd-input-area" style="display:none">
     <div class="card-title">记录</div>
     <div class="row">
-      <select id="dd-worker-select-hours"></select>
+      <select id="dd-worker-select-hours" onchange="syncWorkTypeSelect('dd-worker-select-hours','dd-worker-select-worktype')"></select>
+      <select id="dd-worker-select-worktype"></select>
       <input type="text" id="dd-hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddHours()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
     </div>
@@ -455,6 +456,17 @@ input:focus,select:focus{border-color:#2563eb;background:#fff}
     <div class="modal-actions">
       <button class="btn-sm gray" onclick="closeLedgerModal()">取消</button>
       <button class="btn-sm blue" onclick="createLedger()">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 切换账本弹窗 ==================== -->
+<div class="modal-bg" id="ledger-switch-modal">
+  <div class="modal" style="max-width:360px;max-height:75vh;display:flex;flex-direction:column">
+    <h3 style="flex:0 0 auto">切换账本</h3>
+    <div id="ledger-switch-body" style="flex:1;overflow-y:auto;margin-bottom:12px"></div>
+    <div class="modal-actions" style="flex:0 0 auto">
+      <button class="btn-sm gray" onclick="closeLedgerSwitch()">取消</button>
     </div>
   </div>
 </div>
@@ -711,14 +723,30 @@ function getWorkerTypeName(worker, workTypes) {
 
 // 工人 id -> 工种名称 的缓存，供工种 label 快速查询
 var WORK_TYPE_CACHE = {};
+// 工人 id -> 工种 id 的缓存，供工种下拉默认选中
+var WORK_TYPE_ID_CACHE = {};
 
 function refreshWorkTypeCache(workers) {
   getWorkTypes().then(function (workTypes) {
     WORK_TYPE_CACHE = {};
+    WORK_TYPE_ID_CACHE = {};
     for (var i = 0; i < workers.length; i++) {
       WORK_TYPE_CACHE[workers[i].id] = getWorkerTypeName(workers[i], workTypes);
+      WORK_TYPE_ID_CACHE[workers[i].id] = workers[i].workTypeId || '';
     }
   });
+}
+
+// 选工人后，把工种下拉默认选中该工人的工种
+function syncWorkTypeSelect(workerSelectId, workTypeSelectId) {
+  var ws = document.getElementById(workerSelectId);
+  var ts = document.getElementById(workTypeSelectId);
+  if (!ws || !ts) return;
+  var workerId = ws.value;
+  var typeId = WORK_TYPE_ID_CACHE[workerId] || '';
+  if (typeId) {
+    ts.value = typeId;
+  }
 }
 
 function updateWorkTypeLabel(selectId, labelId) {
@@ -921,6 +949,52 @@ function openSettingsMenu() {
 
 function closeSettingsMenu() {
   document.getElementById('settings-menu-modal').classList.remove('show');
+}
+
+/* ==================== 切换账本 ==================== */
+function openLedgerSwitch() {
+  renderLedgerSwitchBody();
+  document.getElementById('ledger-switch-modal').classList.add('show');
+}
+
+function closeLedgerSwitch() {
+  document.getElementById('ledger-switch-modal').classList.remove('show');
+}
+
+function renderLedgerSwitchBody() {
+  idbGetAll('ledgers').then(function (list) {
+    list.sort(function (a, b) {
+      if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+    var body = document.getElementById('ledger-switch-body');
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var l = list[i];
+      var isCur = currentLedger && currentLedger.id === l.id;
+      html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 8px;border-bottom:1px solid #f7f8fa;font-size:16px;' +
+        (isCur ? 'background:#e8f0fe;border-radius:8px;' : 'cursor:pointer;') +
+        '" onclick="' + (isCur ? '' : 'switchLedger(\'' + l.id + '\')') + '">' +
+        '<span style="font-weight:' + (isCur ? '600' : '400') + ';color:' + (isCur ? '#2563eb' : '#1a1a1a') + '">' + escapeHtml(l.name) + '</span>' +
+        (isCur ? '<span style="font-size:12px;color:#2563eb">当前</span>' : '') +
+        '</div>';
+    }
+    if (list.length === 0) html = '<div class="hint">暂无账本</div>';
+    body.innerHTML = html;
+  });
+}
+
+function switchLedger(id) {
+  idbGetAll('ledgers').then(function (list) {
+    var ledger = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { ledger = list[i]; break; }
+    }
+    if (!ledger) { toast('账本不存在'); return; }
+    currentLedger = ledger;
+    closeLedgerSwitch();
+    go('main');
+  });
 }
 
 function settingsOpenGesture() {
@@ -1146,6 +1220,7 @@ function renderWorkerSelects(workers) {
   }
   selH.innerHTML = html;
   selA.innerHTML = html;
+  renderWorkTypeSelect('worker-select-worktype');
   refreshWorkTypeCache(workers);
 }
 
@@ -1158,6 +1233,7 @@ function renderDDWorkerSelects(workers) {
   }
   selH.innerHTML = html;
   selA.innerHTML = html;
+  renderWorkTypeSelect('dd-worker-select-worktype');
   refreshWorkTypeCache(workers);
 }
 
@@ -1183,6 +1259,10 @@ function openWorkerModal() {
 }
 function closeWorkerModal() {
   document.getElementById('worker-modal').classList.remove('show');
+  if (manageWasOpen) {
+    manageWasOpen = false;
+    openManageModal();
+  }
 }
 
 function createWorker() {
@@ -1435,6 +1515,12 @@ function closeManageModal() {
   document.getElementById('manage-modal').classList.remove('show');
 }
 
+function addWorkerFromManage() {
+  manageWasOpen = true;
+  closeManageModal();
+  openWorkerModal();
+}
+
 function renderManageBody() {
   var body = document.getElementById('manage-body');
   Promise.all([
@@ -1464,6 +1550,12 @@ function renderManageBody() {
         '<button class="btn-sm red" style="padding:5px 8px;font-size:13px" onclick="deleteWorker(\'' + w.id + '\')">删</button>' +
         '</div>';
     }
+
+    // ---- 新增工人（位于工人与工种之间） ----
+    html += '<div style="display:flex;align-items:center;gap:8px;margin:4px 0 2px;padding:2px 0;border-top:1px dashed #e5e9f0">' +
+      '<button class="btn-sm blue" onclick="addWorkerFromManage()" style="padding:8px 14px;font-size:14px;flex:0 0 auto">新增</button>' +
+      '<span style="font-size:12px;color:#9aa3b2">添加一名工人</span>' +
+      '</div>';
 
     // ---- 工种管理 ----
     html += '<div style="font-size:14px;font-weight:600;margin:14px 0 8px">工种</div>';
@@ -1556,7 +1648,7 @@ function deleteWorker(workerId) {
       if (workers[i].id === workerId) { worker = workers[i]; break; }
     }
     if (!worker) { toast('工人不存在'); return; }
-    if (!confirm('确定删除工人「' + worker.name + '」吗？\n该工人的历史工时记录会保留，但会显示为"已删除工人"。')) return;
+    if (!confirm('确定删除工人「' + worker.name + '」吗？\n删除后该工人不再出现在工人列表，但历史工时/借支记录会保留其姓名。')) return;
 
     idbDelete('workers', workerId).then(function () {
       loadWorkersThenRenderAll();
@@ -1730,7 +1822,7 @@ function renderDayList() {
       for (var j = 0; j < items.length; j++) {
         var it = items[j];
         var w = wmap[it.workerId];
-        var wname = w ? w.name : '已删除工人';
+        var wname = (it.workerName && it.workerName.trim()) ? it.workerName : (w ? w.name : '已删除工人');
         var color = w ? w.color : '#c0c8d4';
         advSum += num(it.advance);
         var hoursHtml, advHtml;
@@ -1856,7 +1948,7 @@ function renderDayDetail() {
       for (var j = 0; j < items.length; j++) {
         var it = items[j];
         var w = wmap[it.workerId];
-        var wname = w ? w.name : '已删除工人';
+        var wname = (it.workerName && it.workerName.trim()) ? it.workerName : (w ? w.name : '已删除工人');
         var color = w ? w.color : '#c0c8d4';
         advSum += num(it.advance);
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
@@ -1898,7 +1990,16 @@ function ddAddHours() {
     if (!worker) { toast('工人不存在'); return; }
 
     var wage = num(hours * worker.hourlyRate);
-    var workTypeName = WORK_TYPE_CACHE[workerId] || '';
+
+    // 读取工种下拉框选中的工种（临时覆盖）
+    var typeSel = document.getElementById('dd-worker-select-worktype');
+    var selWorkTypeId = typeSel ? typeSel.value : '';
+    var workTypeName = '';
+    if (selWorkTypeId) {
+      workTypeName = typeSel.options[typeSel.selectedIndex] ? typeSel.options[typeSel.selectedIndex].text : '';
+    }
+    var actualWorkTypeId = selWorkTypeId || worker.workTypeId || '';
+    var nameSnapshot = worker.name;
 
     getDayRecord(ddDate, function (rec) {
       if (rec) {
@@ -1908,13 +2009,14 @@ function ddAddHours() {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].hours = num(rec.items[j].hours + hours);
             rec.items[j].wage = num(rec.items[j].hours * worker.hourlyRate);
-            rec.items[j].workTypeId = worker.workTypeId || '';
+            rec.items[j].workTypeId = actualWorkTypeId;
             rec.items[j].workTypeName = workTypeName;
+            rec.items[j].workerName = nameSnapshot;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: worker.workTypeId || '', workTypeName: workTypeName });
+        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('dd-hours-input').value = '';
           renderDayDetail();
@@ -1923,7 +2025,7 @@ function ddAddHours() {
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: ddDate, progressIncome: 0,
-          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: worker.workTypeId || '', workTypeName: workTypeName }]
+          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('dd-hours-input').value = '';
           renderDayDetail();
@@ -1947,6 +2049,8 @@ function ddAddAdvance() {
     }
     if (!worker) { toast('工人不存在'); return; }
 
+    var nameSnapshot = worker.name;
+
     getDayRecord(ddDate, function (rec) {
       if (rec) {
         rec.items = rec.items || [];
@@ -1955,11 +2059,12 @@ function ddAddAdvance() {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].advance = num((rec.items[j].advance || 0) + adv);
             rec.items[j].advanceCount = (rec.items[j].advanceCount || 0) + 1;
+            rec.items[j].workerName = nameSnapshot;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1 });
+        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('dd-adv-input').value = '';
           renderDayDetail();
@@ -1968,7 +2073,7 @@ function ddAddAdvance() {
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: ddDate, progressIncome: 0,
-          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1 }]
+          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('dd-adv-input').value = '';
           renderDayDetail();
@@ -2059,7 +2164,17 @@ function addHoursRecord() {
 
     var wage = num(hours * worker.hourlyRate);
     var date = document.getElementById('rec-date').value || todayStr();
-    var workTypeName = WORK_TYPE_CACHE[workerId] || '';
+
+    // 读取工种下拉框选中的工种（临时覆盖）
+    var typeSel = document.getElementById('worker-select-worktype');
+    var selWorkTypeId = typeSel ? typeSel.value : '';
+    var workTypeName = '';
+    if (selWorkTypeId) {
+      // 用工种 id 反查名字
+      workTypeName = typeSel.options[typeSel.selectedIndex] ? typeSel.options[typeSel.selectedIndex].text : '';
+    }
+    var actualWorkTypeId = selWorkTypeId || worker.workTypeId || '';
+    var nameSnapshot = worker.name;
 
     getDayRecord(date, function (rec) {
       if (rec) {
@@ -2069,13 +2184,14 @@ function addHoursRecord() {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].hours = num(rec.items[j].hours + hours);
             rec.items[j].wage = num(rec.items[j].hours * worker.hourlyRate);
-            rec.items[j].workTypeId = worker.workTypeId || '';
+            rec.items[j].workTypeId = actualWorkTypeId;
             rec.items[j].workTypeName = workTypeName;
+            rec.items[j].workerName = nameSnapshot;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: worker.workTypeId || '', workTypeName: workTypeName });
+        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('hours-input').value = '';
           renderDayList();
@@ -2084,7 +2200,7 @@ function addHoursRecord() {
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: date, progressIncome: 0,
-          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: worker.workTypeId || '', workTypeName: workTypeName }]
+          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('hours-input').value = '';
           renderDayList();
@@ -2109,6 +2225,7 @@ function addAdvanceRecord() {
     if (!worker) { toast('工人不存在'); return; }
 
     var date = document.getElementById('rec-date').value || todayStr();
+    var nameSnapshot = worker.name;
 
     getDayRecord(date, function (rec) {
       if (rec) {
@@ -2118,11 +2235,12 @@ function addAdvanceRecord() {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].advance = num((rec.items[j].advance || 0) + adv);
             rec.items[j].advanceCount = (rec.items[j].advanceCount || 0) + 1;
+            rec.items[j].workerName = nameSnapshot;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1 });
+        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('adv-input').value = '';
           renderDayList();
@@ -2131,7 +2249,7 @@ function addAdvanceRecord() {
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: date, progressIncome: 0,
-          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1 }]
+          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('adv-input').value = '';
           renderDayList();
@@ -2668,6 +2786,15 @@ function handleImport(evt) {
     try {
       var data = JSON.parse(e.target.result);
 
+      // 备份文件的导出日期（用于恢复时的账本命名）
+      var backupDateSuffix = '';
+      if (data.exportedAt) {
+        var _d = new Date(data.exportedAt);
+        if (!isNaN(_d.getTime())) {
+          backupDateSuffix = ' ' + _d.getFullYear() + '-' + pad(_d.getMonth() + 1) + '-' + pad(_d.getDate());
+        }
+      }
+
       if (data.type === 'all' && data.ledgers) {
         if (!confirm('将导入 ' + data.ledgers.length + ' 个账本，此操作会创建独立副本，是否继续？')) {
           evt.target.value = '';
@@ -2682,7 +2809,7 @@ function handleImport(evt) {
           var newLId = uid();
           ledgerIdMap[oldL.id] = newLId;
           promises.push(idbPut('ledgers', {
-            id: newLId, name: oldL.name + '（恢复）', createdAt: oldL.createdAt || Date.now()
+            id: newLId, name: oldL.name + backupDateSuffix, createdAt: oldL.createdAt || Date.now()
           }));
         }
 
