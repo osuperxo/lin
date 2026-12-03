@@ -1885,7 +1885,7 @@ function renderManageBody() {
       var typeName = getWorkerTypeName(w, workTypes) || '未设工种';
       html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f7f8fa">' +
         '<span class="legend-dot" style="background:' + (w.color || '#c0c8d4') + '"></span>' +
-        '<span onclick="renameWorker(\'' + w.id + '\')" style="flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;color:#1a1a1a" title="点击改名">' + escapeHtml(w.name) + '</span>' +
+        '<span onclick="renameWorker(\'' + w.id + '\')" style="flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;color:var(--text)" title="点击改名">' + escapeHtml(w.name) + '</span>' +
         '<select onchange="changeWorkerType(\'' + w.id + '\',this.value)" style="font-size:13px;padding:5px;width:88px">' +
           workTypeOptions(workTypes, w.workTypeId) +
         '</select>' +
@@ -2077,7 +2077,12 @@ function openSettleModal() {
     }
 
     var list = Object.keys(stat).map(function (id) { return stat[id]; });
-    list.sort(function (a, b) { return b.hours - a.hours; });
+    // 过滤掉工时、工资、借支、应结全为 0 的工人
+    list = list.filter(function (p) {
+      return p.hours !== 0 || p.wage !== 0 || p.advance !== 0;
+    });
+    // 按应结金额（工资-借支）从高到低排序
+    list.sort(function (a, b) { return (b.wage - b.advance) - (a.wage - a.advance); });
 
     var sumHours = 0, sumWage = 0, sumAdvance = 0, sumSettle = 0;
     for (var s = 0; s < list.length; s++) {
