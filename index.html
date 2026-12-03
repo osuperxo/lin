@@ -816,7 +816,23 @@ function getWorkTypes() {
         Promise.all(tasks).then(function () { resolve(defaults); });
       } else {
         list.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
-        resolve(list);
+        // 按名字去重，并清理重复记录（防止历史/恢复导致的重复叠加）
+        var seen = {};
+        var deduped = [];
+        var dupTasks = [];
+        for (var k = 0; k < list.length; k++) {
+          var nm = list[k].name;
+          if (seen[nm]) {
+            dupTasks.push(idbDelete('workTypes', list[k].id)); // 物理删除重复项
+            continue;
+          }
+          seen[nm] = true;
+          deduped.push(list[k]);
+        }
+        if (dupTasks.length > 0) {
+          Promise.all(dupTasks).catch(function () {});
+        }
+        resolve(deduped);
       }
     });
   });
@@ -3617,7 +3633,8 @@ function autoSnapshot() {
   Promise.all([
     idbGetAll('ledgers'),
     idbGetAll('workers'),
-    idbGetAll('dayRecords')
+    idbGetAll('dayRecords'),
+    idbGetAll('workTypes')
   ]).then(function (res) {
     var ledgers = res[0];
     // 没有数据时不备份，避免产生一堆空快照
@@ -3629,7 +3646,8 @@ function autoSnapshot() {
       at: new Date().toISOString(),
       ledgers: ledgers,
       workers: res[1],
-      dayRecords: res[2]
+      dayRecords: res[2],
+      workTypes: res[3]
     };
     idbPut('snapshots', snap).then(function () {
       pruneSnapshots();
@@ -3670,17 +3688,48 @@ function restoreSnapshot() {
       });
     };
 
-    Promise.all([
-      clear('ledgers'),
-      clear('workers'),
-      clear('dayRecords')
-    ]).then(function () {
+    // 先合并快照里的工种到现有工种（按名去重），并建立 id 映射
+    idbGetAll('workTypes').then(function (existingTypes) {
+      var snapTypes = snap.workTypes || [];
+      var nameToId = {};
+      var wtIdMap = {};
+      for (var t = 0; t < existingTypes.length; t++) {
+        nameToId[existingTypes[t].name] = existingTypes[t].id;
+      }
+      var typePromises = [];
+      for (var bt = 0; bt < snapTypes.length; bt++) {
+        var swt = snapTypes[bt];
+        if (!swt || !swt.name) continue;
+        if (nameToId[swt.name]) {
+          wtIdMap[swt.id] = nameToId[swt.name];
+        } else {
+          var newWtId = uid();
+          nameToId[swt.name] = newWtId;
+          wtIdMap[swt.id] = newWtId;
+          typePromises.push(idbPut('workTypes', {
+            id: newWtId, name: swt.name, order: existingTypes.length + bt
+          }));
+        }
+      }
+      return Promise.all(typePromises).then(function () { return wtIdMap; });
+    }).then(function (wtIdMap) {
+      return Promise.all([
+        clear('ledgers'),
+        clear('workers'),
+        clear('dayRecords')
+      ]).then(function () { return wtIdMap; });
+    }).then(function (wtIdMap) {
       var tasks = [];
       var ledgers = snap.ledgers || [];
       var workers = snap.workers || [];
       var dayRecords = snap.dayRecords || [];
       for (var i = 0; i < ledgers.length; i++) tasks.push(idbPut('ledgers', ledgers[i]));
-      for (var j = 0; j < workers.length; j++) tasks.push(idbPut('workers', workers[j]));
+      for (var j = 0; j < workers.length; j++) {
+        var w = workers[j];
+        // 重映射工人的工种 id
+        if (w.workTypeId && wtIdMap[w.workTypeId]) w.workTypeId = wtIdMap[w.workTypeId];
+        tasks.push(idbPut('workers', w));
+      }
       for (var k = 0; k < dayRecords.length; k++) tasks.push(idbPut('dayRecords', dayRecords[k]));
       return Promise.all(tasks);
     }).then(function () {
