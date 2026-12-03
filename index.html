@@ -1734,12 +1734,14 @@ function openWorkerDetail(workerId) {
     if (!worker) { toast('工人不存在'); return; }
 
     var days = [];
+    var totalWage = 0;
     for (var j = 0; j < records.length; j++) {
       var rec = records[j];
       var items = rec.items || [];
       for (var k = 0; k < items.length; k++) {
         if (items[k].workerId === workerId) {
-          days.push({ date: rec.date, hours: num(items[k].hours), advance: num(items[k].advance) });
+          days.push({ date: rec.date, hours: num(items[k].hours), wage: num(items[k].wage), advance: num(items[k].advance) });
+          totalWage += num(items[k].wage);
           break;
         }
       }
@@ -1757,18 +1759,24 @@ function openWorkerDetail(workerId) {
         var d = days[m];
         totalH += d.hours;
         totalA += d.advance;
-        html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
+        html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:13px">' +
           '<span style="color:#6b7280">' + d.date + '</span>' +
-          '<span>' +
-            (d.hours > 0 ? '<span style="color:#f59e0b;margin-right:12px">' + d.hours + '小时</span>' : '') +
-            (d.advance > 0 ? '<span style="color:#16a34a">借支 ' + d.advance + '</span>' : '') +
+          '<span style="text-align:right">' +
+            (d.hours > 0 ? '<span style="color:#f59e0b;margin-right:10px">' + d.hours + '小时</span>' : '') +
+            (d.wage > 0 ? '<span style="color:#2563eb;margin-right:10px">工资' + d.wage + '</span>' : '') +
+            (d.advance > 0 ? '<span style="color:#16a34a">借支' + d.advance + '</span>' : '') +
           '</span>' +
           '</div>';
       }
-      html += '<div style="display:flex;justify-content:space-between;padding:10px 0;font-size:14px;font-weight:600;border-top:1px dashed #e5e9f0;margin-top:4px">' +
+      html += '<div style="display:flex;justify-content:space-between;padding:10px 0;font-size:13px;font-weight:600;border-top:1px dashed #e5e9f0;margin-top:4px">' +
         '<span>合计</span>' +
-        '<span><span style="color:#f59e0b;margin-right:12px">' + num(totalH) + '小时</span>' +
-        '<span style="color:#16a34a">借支 ' + num(totalA) + '</span></span>' +
+        '<span><span style="color:#f59e0b;margin-right:10px">' + num(totalH) + '小时</span>' +
+        '<span style="color:#2563eb;margin-right:10px">工资' + num(totalWage) + '</span>' +
+        '<span style="color:#16a34a">借支' + num(totalA) + '</span></span>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;padding:10px 0;font-size:14px;font-weight:700;border-top:1px solid #e5e9f0;margin-top:2px">' +
+        '<span>应结</span>' +
+        '<span style="color:#dc2626">' + num(totalWage - totalA) + ' 元</span>' +
         '</div>';
     }
     document.getElementById('wd-body').innerHTML = html;
@@ -2015,6 +2023,9 @@ function addWorkType() {
       input.value = '';
       renderManageBody();
       renderWorkTypeSelect('worker-type-input');
+      // 同步记录卡片里的工种选择
+      renderWorkTypeSelect('worker-select-worktype');
+      renderWorkTypeSelect('dd-worker-select-worktype');
       toast('已添加工种「' + name + '」');
     });
   });
@@ -2042,6 +2053,8 @@ function deleteWorkType(workTypeId) {
         return Promise.all(tasks);
       }).then(function () {
         renderManageBody();
+        renderWorkTypeSelect('worker-select-worktype');
+        renderWorkTypeSelect('dd-worker-select-worktype');
         toast('已删除工种「' + wt.name + '」');
       });
     });
@@ -3132,12 +3145,13 @@ function exportAllLedgers() {
   Promise.all([
     idbGetAll('ledgers'),
     idbGetAll('workers'),
-    idbGetAll('dayRecords')
+    idbGetAll('dayRecords'),
+    idbGetAll('workTypes')
   ]).then(function (res) {
     var ledgers = res[0];
     if (ledgers.length === 0) { toast('还没有账本可导出'); return; }
     var data = {
-      ledgers: ledgers, workers: res[1], dayRecords: res[2],
+      ledgers: ledgers, workers: res[1], dayRecords: res[2], workTypes: res[3],
       exportedAt: new Date().toISOString(), app: '工程账目', type: 'all'
     };
     var json = JSON.stringify(data, null, 2);
@@ -3179,56 +3193,89 @@ function handleImport(evt) {
           evt.target.value = '';
           return;
         }
-        var promises = [];
-        var ledgerIdMap = {};
-        var workerIdMap = {};
 
-        for (var i = 0; i < data.ledgers.length; i++) {
-          var oldL = data.ledgers[i];
-          var newLId = uid();
-          ledgerIdMap[oldL.id] = newLId;
-          promises.push(idbPut('ledgers', {
-            id: newLId, name: oldL.name + backupDateSuffix, createdAt: oldL.createdAt || Date.now()
-          }));
-        }
-
-        var workers = data.workers || [];
-        for (var j = 0; j < workers.length; j++) {
-          var oldW = workers[j];
-          if (!ledgerIdMap[oldW.ledgerId]) continue;
-          var newWId = uid();
-          workerIdMap[oldW.id] = newWId;
-          promises.push(idbPut('workers', {
-            id: newWId, ledgerId: ledgerIdMap[oldW.ledgerId], name: oldW.name,
-            hourlyRate: num(oldW.hourlyRate), color: oldW.color || COLORS[j % COLORS.length]
-          }));
-        }
-
-        var records = data.dayRecords || [];
-        for (var k = 0; k < records.length; k++) {
-          var oldR = records[k];
-          if (!ledgerIdMap[oldR.ledgerId]) continue;
-          var newItems = [];
-          var items = oldR.items || [];
-          for (var m = 0; m < items.length; m++) {
-            var oldIt = items[m];
-            if (workerIdMap[oldIt.workerId]) {
-              newItems.push({
-                workerId: workerIdMap[oldIt.workerId],
-                hours: num(oldIt.hours), wage: num(oldIt.wage), advance: num(oldIt.advance)
-              });
+        // 先合并工种表（按名字去重），并建立 备份工种id -> 本地工种id 映射
+        idbGetAll('workTypes').then(function (existingTypes) {
+          var backupTypes = data.workTypes || [];
+          var nameToId = {};
+          var wtIdMap = {};
+          for (var t = 0; t < existingTypes.length; t++) {
+            nameToId[existingTypes[t].name] = existingTypes[t].id;
+          }
+          var typePromises = [];
+          for (var bt = 0; bt < backupTypes.length; bt++) {
+            var bwt = backupTypes[bt];
+            if (!bwt || !bwt.name) continue;
+            if (nameToId[bwt.name]) {
+              wtIdMap[bwt.id] = nameToId[bwt.name];
+            } else {
+              var newWtId = uid();
+              nameToId[bwt.name] = newWtId;
+              wtIdMap[bwt.id] = newWtId;
+              typePromises.push(idbPut('workTypes', {
+                id: newWtId, name: bwt.name, order: existingTypes.length + bt
+              }));
             }
           }
-          var newR = {
-            id: uid(), ledgerId: ledgerIdMap[oldR.ledgerId], date: oldR.date,
-            progressIncome: num(oldR.progressIncome), items: newItems
-          };
-          if (newR.progressIncome > 0 || newItems.length > 0) {
-            promises.push(idbPut('dayRecords', newR));
-          }
-        }
+          return Promise.all(typePromises).then(function () { return wtIdMap; });
+        }).then(function (wtIdMap) {
+          var promises = [];
+          var ledgerIdMap = {};
+          var workerIdMap = {};
 
-        Promise.all(promises).then(function () {
+          for (var i = 0; i < data.ledgers.length; i++) {
+            var oldL = data.ledgers[i];
+            var newLId = uid();
+            ledgerIdMap[oldL.id] = newLId;
+            promises.push(idbPut('ledgers', {
+              id: newLId, name: oldL.name + backupDateSuffix, createdAt: oldL.createdAt || Date.now()
+            }));
+          }
+
+          var workers = data.workers || [];
+          for (var j = 0; j < workers.length; j++) {
+            var oldW = workers[j];
+            if (!ledgerIdMap[oldW.ledgerId]) continue;
+            var newWId = uid();
+            workerIdMap[oldW.id] = newWId;
+            var mappedType = (oldW.workTypeId && wtIdMap[oldW.workTypeId]) ? wtIdMap[oldW.workTypeId] : (oldW.workTypeId || '');
+            promises.push(idbPut('workers', {
+              id: newWId, ledgerId: ledgerIdMap[oldW.ledgerId], name: oldW.name,
+              hourlyRate: num(oldW.hourlyRate), color: oldW.color || COLORS[j % COLORS.length],
+              workTypeId: mappedType
+            }));
+          }
+
+          var records = data.dayRecords || [];
+          for (var k = 0; k < records.length; k++) {
+            var oldR = records[k];
+            if (!ledgerIdMap[oldR.ledgerId]) continue;
+            var newItems = [];
+            var items = oldR.items || [];
+            for (var m = 0; m < items.length; m++) {
+              var oldIt = items[m];
+              if (workerIdMap[oldIt.workerId]) {
+                newItems.push({
+                  workerId: workerIdMap[oldIt.workerId],
+                  hours: num(oldIt.hours), wage: num(oldIt.wage), advance: num(oldIt.advance),
+                  workTypeId: (oldIt.workTypeId && wtIdMap[oldIt.workTypeId]) ? wtIdMap[oldIt.workTypeId] : (oldIt.workTypeId || ''),
+                  workTypeName: oldIt.workTypeName || '',
+                  workerName: oldIt.workerName || '',
+                  advanceCount: oldIt.advanceCount || 0
+                });
+              }
+            }
+            var newR = {
+              id: uid(), ledgerId: ledgerIdMap[oldR.ledgerId], date: oldR.date,
+              progressIncome: num(oldR.progressIncome), items: newItems
+            };
+            if (newR.progressIncome > 0 || newItems.length > 0) {
+              promises.push(idbPut('dayRecords', newR));
+            }
+          }
+
+          return Promise.all(promises);
+        }).then(function () {
           toast('恢复成功，共 ' + data.ledgers.length + ' 个账本');
           evt.target.value = '';
           renderLedgerList();
