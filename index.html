@@ -2602,7 +2602,7 @@ function addHoursRecord() {
         if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('hours-input').value = '';
-          renderDayList();
+          loadWorkersThenRenderAll();
           toast('已记录 ' + worker.name + ' 工时');
         });
       } else {
@@ -2611,7 +2611,7 @@ function addHoursRecord() {
           items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('hours-input').value = '';
-          renderDayList();
+          loadWorkersThenRenderAll();
           toast('已记录 ' + worker.name + ' 工时');
         });
       }
