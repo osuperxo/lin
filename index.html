@@ -320,10 +320,6 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .mg-rate{
   font-size:13px;font-weight:700;color:#2563eb;cursor:pointer;white-space:nowrap;
 }
-.mg-type{
-  font-size:12px;padding:3px 8px;border-radius:8px;border:1px solid var(--border);
-  background:var(--card);color:var(--text-2);max-width:96px;
-}
 .mg-del{
   flex:0 0 auto;width:28px;height:28px;border-radius:8px;border:none;
   background:rgba(220,38,38,.10);color:#dc2626;font-size:15px;line-height:1;
@@ -740,7 +736,6 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   <div class="modal">
     <h3>添加工人</h3>
     <div class="row"><input type="text" id="worker-name-input" placeholder="工人姓名"></div>
-    <div class="row"><select id="worker-type-input"></select></div>
     <div class="row"><input type="text" id="worker-rate-input" placeholder="时薪（元/小时，可留空）" inputmode="decimal" pattern="[0-9]*\.?[0-9]*"></div>
     <div class="modal-actions">
       <button class="btn-sm gray" onclick="closeWorkerModal()">取消</button>
@@ -1189,20 +1184,9 @@ function openRecordPicker() {
     for (var hi = 0; hi < hoursItems.length; hi++) if (Math.abs(hoursItems[hi].id - hoursCur) < 0.001) { hIdx = hi; break; }
     pickerFill(colH, hoursItems, hIdx, false, [4, 8]);
 
-    // 绑定滚动
+    // 绑定滚动（工种与工人不绑定：切工人时不改动已选工种）
     pickerBindScroll(colW, workers, function (idx) {
       PICKER.workerSel = workers[idx].id;
-      // 切工人时自动同步该工人的工种
-      var typeId = WORK_TYPE_ID_CACHE[workers[idx].id] || '';
-      for (var k = 0; k < typeItems.length; k++) {
-        if (typeItems[k].id === typeId) {
-          PICKER.typeSel = typeId;
-          var colT2 = document.getElementById('picker-col-type');
-          var off = PICKER.padH + (typeItems.length + k) * PICKER.itemH - (document.getElementById('picker-col-type').clientHeight / 2 - PICKER.itemH / 2);
-          colT2.scrollTo({ top: off, behavior: 'smooth' });
-          break;
-        }
-      }
     });
     pickerBindScroll(colT, typeItems, function (idx) { PICKER.typeSel = typeItems[idx].id; });
     pickerBindScroll(colH, hoursItems, function (idx) { PICKER.hoursSel = hoursItems[idx].id; });
@@ -1273,28 +1257,10 @@ function getWorkerTypeName(worker, workTypes) {
   return '';
 }
 
-// 工人 id -> 工种 id 的缓存，供工种下拉默认选中
-var WORK_TYPE_ID_CACHE = {};
-
-function refreshWorkTypeCache(workers) {
-  getWorkTypes().then(function (workTypes) {
-    WORK_TYPE_ID_CACHE = {};
-    for (var i = 0; i < workers.length; i++) {
-      WORK_TYPE_ID_CACHE[workers[i].id] = workers[i].workTypeId || '';
-    }
-  });
-}
-
 // 选工人后，把工种下拉默认选中该工人的工种
 function syncWorkTypeSelect(workerSelectId, workTypeSelectId) {
-  var ws = document.getElementById(workerSelectId);
-  var ts = document.getElementById(workTypeSelectId);
-  if (!ws || !ts) return;
-  var workerId = ws.value;
-  var typeId = WORK_TYPE_ID_CACHE[workerId] || '';
-  if (typeId) {
-    ts.value = typeId;
-  }
+  // 工种与工人不绑定：选工人时不自动带出工种，保持当前选中的工种
+  return;
 }
 
 
@@ -2025,7 +1991,6 @@ function renderWorkerSelects(workers, records) {
   selH.innerHTML = html;
   selA.innerHTML = html;
   renderWorkTypeSelect('worker-select-worktype');
-  refreshWorkTypeCache(workers);
 }
 
 function renderDDWorkerSelects(workers) {
@@ -2038,7 +2003,6 @@ function renderDDWorkerSelects(workers) {
   selH.innerHTML = html;
   selA.innerHTML = html;
   renderWorkTypeSelect('dd-worker-select-worktype');
-  refreshWorkTypeCache(workers);
 }
 
 function renderWorkTypeSelect(selectId) {
@@ -2057,7 +2021,6 @@ function renderWorkTypeSelect(selectId) {
 function openWorkerModal() {
   document.getElementById('worker-name-input').value = '';
   document.getElementById('worker-rate-input').value = '';
-  renderWorkTypeSelect('worker-type-input');
   document.getElementById('worker-modal').classList.add('show');
   setTimeout(function () { document.getElementById('worker-name-input').focus(); }, 100);
 }
@@ -2072,8 +2035,6 @@ function closeWorkerModal() {
 function createWorker() {
   var name = document.getElementById('worker-name-input').value.trim();
   var rate = Number(document.getElementById('worker-rate-input').value) || 0;
-  var typeSel = document.getElementById('worker-type-input');
-  var workTypeId = typeSel ? typeSel.value : '';
 
   if (!name) { toast('请输入工人姓名'); return; }
 
@@ -2083,8 +2044,7 @@ function createWorker() {
     }
     var worker = {
       id: uid(), ledgerId: currentLedger.id, name: name,
-      hourlyRate: num(rate), color: COLORS[existing.length % COLORS.length],
-      workTypeId: workTypeId
+      hourlyRate: num(rate), color: COLORS[existing.length % COLORS.length]
     };
     idbPut('workers', worker).then(function () {
       closeWorkerModal();
@@ -2363,9 +2323,6 @@ function renderManageBody() {
           '<div class="mg-main">' +
             '<div class="mg-name" onclick="renameWorker(\'' + w.id + '\')" title="点击改名">' + escapeHtml(w.name) + '</div>' +
             '<div class="mg-sub">' +
-              '<select class="mg-type" onchange="changeWorkerType(\'' + w.id + '\',this.value)">' +
-                workTypeOptions(workTypes, w.workTypeId) +
-              '</select>' +
               '<span class="mg-rate" onclick="editWorkerRateFromManage(\'' + w.id + '\')" title="点击修改时薪">' + num(w.hourlyRate) + '元/时</span>' +
             '</div>' +
           '</div>' +
@@ -2419,22 +2376,6 @@ function workTypeOptions(workTypes, currentId) {
   }
   if (html === '') html = '<option value="">（无工种）</option>';
   return html;
-}
-
-function changeWorkerType(workerId, workTypeId) {
-  idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
-    var worker = null;
-    for (var i = 0; i < workers.length; i++) {
-      if (workers[i].id === workerId) { worker = workers[i]; break; }
-    }
-    if (!worker) { toast('工人不存在'); return; }
-    worker.workTypeId = workTypeId;
-    idbPut('workers', worker).then(function () {
-      loadWorkersThenRenderAll();
-      renderManageBody();
-      toast('已更新工种');
-    });
-  });
 }
 
 function renameWorker(workerId) {
@@ -2507,7 +2448,6 @@ function addWorkType() {
     idbPut('workTypes', wt).then(function () {
       input.value = '';
       renderManageBody();
-      renderWorkTypeSelect('worker-type-input');
       // 同步记录卡片里的工种选择
       renderWorkTypeSelect('worker-select-worktype');
       renderWorkTypeSelect('dd-worker-select-worktype');
@@ -2900,7 +2840,7 @@ function ddAddHours() {
     if (selWorkTypeId) {
       workTypeName = typeSel.options[typeSel.selectedIndex] ? typeSel.options[typeSel.selectedIndex].text : '';
     }
-    var actualWorkTypeId = selWorkTypeId || worker.workTypeId || '';
+    var actualWorkTypeId = selWorkTypeId || '';   // 工种只取自记录时的选择，不与工人绑定
     var nameSnapshot = worker.name;
 
     getDayRecord(ddDate, function (rec) {
@@ -3075,7 +3015,7 @@ function addHoursRecord() {
       // 用工种 id 反查名字
       workTypeName = typeSel.options[typeSel.selectedIndex] ? typeSel.options[typeSel.selectedIndex].text : '';
     }
-    var actualWorkTypeId = selWorkTypeId || worker.workTypeId || '';
+    var actualWorkTypeId = selWorkTypeId || '';   // 工种只取自记录时的选择，不与工人绑定
     var nameSnapshot = worker.name;
 
     getDayRecord(date, function (rec) {
