@@ -402,6 +402,19 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   margin:0 10px;border-radius:8px;color:#fff;
   text-shadow:0 1px 2px rgba(0,0,0,.25);
 }
+/* 查看模式下有借支的工人标记：人民币表情 */
+.rec-line .rmb{
+  flex:0 0 auto;margin-left:4px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:15px;line-height:1;
+  vertical-align:middle;
+}
+/* 高亮项（工时默认 8 小时）：黄色背景 */
+.picker-item.hl{
+  margin:0 14px;border-radius:8px;
+  background:#f59e0b;color:#fff;font-weight:700;
+  text-shadow:0 1px 2px rgba(0,0,0,.2);
+}
 .picker-col-label{
   display:flex;margin-top:6px;
 }
@@ -488,6 +501,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 
     <div style="margin-bottom:8px" id="day-list"></div>
     <div id="day-hours-total" style="display:none;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:4px;background:var(--divider);border-radius:8px;font-size:14px"></div>
+    <div id="day-income" style="display:none;margin-top:4px"></div>
   </div>
 
   <!-- 模块3：记录（独立卡片） -->
@@ -654,8 +668,8 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <button class="btn-sm blue" onclick="settingsOpenGesture()" style="padding:12px">🔒 手势密码</button>
       <button class="btn-sm gray" onclick="settingsOpenTheme()" style="padding:12px">🎨 主题</button>
       <button class="btn-sm gray" onclick="settingsOpenRemind()" style="padding:12px">⏰ 定时提醒</button>
-      <button class="btn-sm gray" onclick="settingsExport()" style="padding:12px">📦 导出全部账本备份</button>
-      <button class="btn-sm gray" onclick="settingsImport()" style="padding:12px">📥 从备份恢复全部账本</button>
+      <button class="btn-sm gray" onclick="settingsExport()" style="padding:12px">📦 备份</button>
+      <button class="btn-sm gray" onclick="settingsImport()" style="padding:12px">📥 恢复</button>
       <button class="btn-sm gray" onclick="settingsSnapshot()" style="padding:12px">⏪ 从最近快照恢复</button>
       <button class="btn-sm gray" onclick="closeSettingsMenu()" style="padding:12px">取消</button>
     </div>
@@ -972,7 +986,7 @@ function pickerTick() {
 }
 
 // 为某一列填充项目（单段，不循环）
-function pickerFill(colEl, items, selectedIndex, colored) {
+function pickerFill(colEl, items, selectedIndex, colored, highlightId) {
   var n = items.length;
   var html = '<div class="picker-pad"></div>';
   for (var i = 0; i < n; i++) {
@@ -980,6 +994,10 @@ function pickerFill(colEl, items, selectedIndex, colored) {
       html += '<div class="picker-item colored" data-idx="' + i + '" ' +
         'style="background:' + hexToRgba(items[i].color, 0.85) + ';color:#fff">' +
         escapeHtml(items[i].text) + '</div>';
+    } else if (highlightId !== undefined && highlightId !== null &&
+               Math.abs(Number(items[i].id) - Number(highlightId)) < 0.001) {
+      // 高亮项（如默认 8 小时）：黄色背景
+      html += '<div class="picker-item hl" data-idx="' + i + '">' + escapeHtml(items[i].text) + '</div>';
     } else {
       html += '<div class="picker-item" data-idx="' + i + '">' + escapeHtml(items[i].text) + '</div>';
     }
@@ -1159,7 +1177,7 @@ function openRecordPicker() {
     pickerFill(colT, typeItems, tIdx);
     var hIdx = 0;
     for (var hi = 0; hi < hoursItems.length; hi++) if (Math.abs(hoursItems[hi].id - hoursCur) < 0.001) { hIdx = hi; break; }
-    pickerFill(colH, hoursItems, hIdx);
+    pickerFill(colH, hoursItems, hIdx, false, 8);
 
     // 绑定滚动
     pickerBindScroll(colW, workers, function (idx) {
@@ -2607,6 +2625,7 @@ function renderDayList() {
   getDayRecord(date, function (rec) {
     var box = document.getElementById('day-list');
     var totalEl = document.getElementById('day-hours-total');
+    var incomeEl = document.getElementById('day-income');
 
     // 计算当日工时合计
     var totalHours = 0;
@@ -2620,8 +2639,24 @@ function renderDayList() {
         '<span style="color:#f59e0b;font-weight:700">' + num(totalHours) + ' 小时</span>';
     }
 
+    // 当天完全没有记录
     if (!rec || ((!rec.items || rec.items.length === 0) && !rec.progressIncome)) {
       box.innerHTML = '<div class="hint" style="grid-column:1 / -1">当天还没有记录</div>';
+      if (incomeEl) { incomeEl.style.display = 'none'; incomeEl.innerHTML = ''; }
+      return;
+    }
+    // 只有进度款、没有工人记录：列表显示提示，收入仍要展示
+    if (!rec.items || rec.items.length === 0) {
+      box.innerHTML = '<div class="hint" style="grid-column:1 / -1">当天没有工时记录</div>';
+      if (incomeEl) {
+        incomeEl.style.display = 'block';
+        incomeEl.innerHTML =
+          '<div class="rec-line income" style="border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
+            '<span class="rname">进度款收入</span>' +
+            '<span class="rval">+' + num(rec.progressIncome) + ' 元</span>' +
+            (viewMode === 'record' ? '<button class="del-x" onclick="deleteIncome(\'' + rec.id + '\')">×</button>' : '') +
+          '</div>';
+      }
       return;
     }
 
@@ -2650,8 +2685,11 @@ function renderDayList() {
           hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
           advHtml = '';
         }
+        // 查看模式下，有借支的工人：名字与工时之间显示 ¥ 标记
+        var rmbTag = (!showDetail && num(it.advance) > 0) ? '<span class="rmb" title="有借支">💴</span>' : '';
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname">' + escapeHtml(wname) + '</span>' +
+          rmbTag +
           '<div class="rec-nums">' + hoursHtml + advHtml + '</div>' +
           (showDetail ? '<button class="del-x" onclick="deleteItem(\'' + rec.id + '\',\'' + it.workerId + '\')">×</button>' : '<span style="width:16px"></span>') +
           '</div>';
@@ -2661,15 +2699,23 @@ function renderDayList() {
         html += '<div class="sum-bar green-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>';
       }
 
-      if (showDetail && rec.progressIncome) {
-        html += '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
-          '<span class="rname">进度款收入</span>' +
-          '<span class="rval">+' + num(rec.progressIncome) + ' 元</span>' +
-          '<button class="del-x" onclick="deleteIncome(\'' + rec.id + '\')">×</button>' +
-          '</div>';
-      }
-
       box.innerHTML = html;
+
+      // 进度款收入：单独渲染在「当日工时合计」下方
+      if (incomeEl) {
+        if (rec.progressIncome) {
+          incomeEl.style.display = 'block';
+          incomeEl.innerHTML =
+            '<div class="rec-line income" style="border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
+              '<span class="rname">进度款收入</span>' +
+              '<span class="rval">+' + num(rec.progressIncome) + ' 元</span>' +
+              (showDetail ? '<button class="del-x" onclick="deleteIncome(\'' + rec.id + '\')">×</button>' : '') +
+            '</div>';
+        } else {
+          incomeEl.style.display = 'none';
+          incomeEl.innerHTML = '';
+        }
+      }
     });
   });
 }
