@@ -3694,7 +3694,8 @@ function handleImport(evt) {
             var newLId = uid();
             ledgerIdMap[oldL.id] = newLId;
             promises.push(idbPut('ledgers', {
-              id: newLId, name: oldL.name + backupDateSuffix, createdAt: oldL.createdAt || Date.now()
+              id: newLId, name: oldL.name + backupDateSuffix, createdAt: oldL.createdAt || Date.now(),
+              archived: !!oldL.archived
             }));
           }
 
@@ -3758,7 +3759,8 @@ function handleImport(evt) {
           return;
         }
         var newLedgerId = uid();
-        var newLedger = { id: newLedgerId, name: data.ledger.name + '（导入）', createdAt: Date.now() };
+        var newLedger = { id: newLedgerId, name: data.ledger.name + '（导入）', createdAt: Date.now(),
+                         archived: !!data.ledger.archived };
         idbPut('ledgers', newLedger).then(function () {
           var wMap = {};
           var wPromises = [];
