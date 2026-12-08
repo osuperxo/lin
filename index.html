@@ -306,6 +306,63 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   font-size:15px;opacity:0;transition:all .3s;pointer-events:none;z-index:2000;white-space:nowrap;
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ===== 多列 iOS 风格 Wheel Picker ===== */
+.picker-bg{
+  position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;
+  align-items:flex-end;justify-content:center;z-index:2600;
+}
+.picker-bg.show{display:flex}
+.picker-panel{
+  width:100%;max-width:430px;background:var(--card);border-radius:16px 16px 0 0;
+  padding:16px 14px 22px;color:var(--text);
+  transform:translateY(100%);transition:transform .22s ease;
+}
+.picker-bg.show .picker-panel{transform:translateY(0)}
+.picker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.picker-head .t{font-size:16px;font-weight:600}
+.picker-head .h{font-size:14px;color:#2563eb;cursor:pointer;padding:6px 4px}
+.picker-head .h.muted{color:var(--muted);cursor:default}
+/* 三列容器 */
+.picker-cols{
+  display:flex;gap:0;position:relative;
+  height:180px;
+  perspective:700px;
+  background:var(--divider);border-radius:12px;overflow:hidden;
+}
+/* 中间选中高亮带 */
+.picker-cols::before{
+  content:'';position:absolute;left:6px;right:6px;top:50%;
+  height:36px;margin-top:-18px;border-radius:8px;
+  background:rgba(37,99,235,.10);border:1px solid rgba(37,99,235,.22);
+  pointer-events:none;z-index:2;
+}
+.picker-col{
+  flex:1;height:100%;overflow-y:scroll;
+  scroll-snap-type:y mandatory;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+  position:relative;
+  z-index:1;
+  mask-image:linear-gradient(to bottom,transparent 0,#000 22%,#000 78%,transparent 100%);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22%,#000 78%,transparent 100%);
+}
+.picker-col::-webkit-scrollbar{display:none}
+.picker-pad{height:72px} /* 上下留白，使首尾项能到达中心 */
+.picker-item{
+  height:36px;line-height:36px;text-align:center;
+  scroll-snap-align:center;
+  font-size:19px;font-weight:600;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  padding:0 4px;
+  transition:opacity .1s linear;
+}
+.picker-col-label{
+  display:flex;margin-top:6px;
+}
+.picker-col-label span{
+  flex:1;text-align:center;font-size:12px;color:var(--muted);
+}
 </style>
 </head>
 <body>
@@ -393,10 +450,11 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
     <div class="card-title">记录</div>
 
     <div class="row">
-      <select id="worker-select-hours" onchange="syncWorkTypeSelect('worker-select-hours','worker-select-worktype')"></select>
-      <select id="worker-select-worktype" onchange=""></select>
-      <input type="text" id="hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
-      <button class="btn-sm" onclick="addHoursRecord()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
+      <!-- 隐藏的数据源（供记录逻辑读取） -->
+      <select id="worker-select-hours" onchange="syncWorkTypeSelect('worker-select-hours','worker-select-worktype')" style="display:none"></select>
+      <select id="worker-select-worktype" onchange="" style="display:none"></select>
+      <input type="text" id="hours-input" style="display:none" inputmode="decimal">
+      <button class="btn-sm" onclick="openRecordPicker()" style="flex:1;background:#f59e0b;color:#fff;padding:14px;font-size:16px">⏱ 记工时（滚轮选择）</button>
     </div>
 
     <div class="row">
@@ -683,6 +741,26 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 
 <div class="toast" id="toast"></div>
 
+<!-- ==================== 记录滚轮（工人/工种/工时 三列） ==================== -->
+<div class="picker-bg" id="record-picker-bg">
+  <div class="picker-panel">
+    <div class="picker-head">
+      <span class="h muted" id="picker-cancel">取消</span>
+      <span class="t" id="picker-title">记工时</span>
+      <span class="h" id="picker-done">完成</span>
+    </div>
+    <div class="picker-cols" id="picker-cols">
+      <div class="picker-col" id="picker-col-worker"></div>
+      <div class="picker-col" id="picker-col-type"></div>
+      <div class="picker-col" id="picker-col-hours"></div>
+    </div>
+    <div class="picker-col-label">
+      <span>工人</span><span>工种</span><span>工时</span>
+    </div>
+  </div>
+</div>
+
+
 <script>
 /* ==================== 全局状态 ==================== */
 var DB_NAME = 'gongchengzhangmu';
@@ -797,6 +875,238 @@ function toast(msg) {
   t.classList.add('show');
   clearTimeout(t._timer);
   t._timer = setTimeout(function () { t.classList.remove('show'); }, 1800);
+}
+
+
+/* ==================== 记录滚轮（工人/工种/工时 三列，iOS 风格） ==================== */
+var PICKER = {
+  workerSel: '',      // 当前选中的 workerId
+  typeSel: '',        // 当前选中的 workTypeId
+  hoursSel: 0,        // 当前选中的工时
+  workers: [],        // [{id,name}]
+  types: [],          // [{id,name}]
+  onDone: null,
+  itemH: 36,
+  openFlag: false
+};
+
+function pickerHaptic() {
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+}
+function pickerTick() {
+  try {
+    var ctx = window._pkCtx;
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC(); window._pkCtx = ctx;
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = 1200; g.gain.value = 0.05; o.type = 'sine';
+    o.start(); o.stop(ctx.currentTime + 0.035);
+  } catch (e) {}
+}
+
+// 为某一列填充项目：首尾各复制全部项以形成无限循环
+function pickerFill(colEl, items, selectedIndex) {
+  var n = items.length;
+  var html = '<div class="picker-pad"></div>';
+  for (var r = 0; r < 3; r++) { // 三段，实现循环
+    for (var i = 0; i < n; i++) {
+      html += '<div class="picker-item" data-idx="' + i + '">' + escapeHtml(items[i].text) + '</div>';
+    }
+  }
+  html += '<div class="picker-pad"></div>';
+  colEl.innerHTML = html;
+  // 初始滚到中间段的选中项：该项顶部 - (可视高/2 - 项高/2)
+  function applyInitial() {
+    var h = colEl.clientHeight || 180; // 面板刚显示时可能为 0，兜底 180
+    var centerOffset = h / 2 - PICKER.itemH / 2;
+    var target = (n + selectedIndex) * PICKER.itemH - centerOffset;
+    if (target < 0) target = 0;
+    colEl.scrollTop = target;
+    pickerApply3D(colEl);
+  }
+  applyInitial();
+  // 布局稳定后再校正一次
+  requestAnimationFrame(function () { applyInitial(); });
+  return n;
+}
+
+// 读取某列当前选中项索引（0..n-1）
+function pickerReadIndex(colEl, n) {
+  if (n <= 0) return 0;
+  var center = colEl.scrollTop + (colEl.clientHeight / 2) - (PICKER.itemH / 2);
+  var raw = Math.round(center / PICKER.itemH);
+  var idx = ((raw % n) + n) % n;
+  return idx;
+}
+
+// 3D 圆柱效果：根据每项距中心的距离设置旋转和透明度
+function pickerApply3D(colEl) {
+  var items = colEl.querySelectorAll('.picker-item');
+  var center = colEl.scrollTop + colEl.clientHeight / 2;
+  for (var i = 0; i < items.length; i++) {
+    var el = items[i];
+    var d = (el.offsetTop + PICKER.itemH / 2) - center;
+    var dist = Math.abs(d);
+    var maxD = 90;
+    if (dist > maxD) {
+      el.style.opacity = '0';
+      el.style.transform = 'rotateX(' + (d > 0 ? 85 : -85) + 'deg)';
+      continue;
+    }
+    var ratio = d / maxD;
+    var rot = ratio * 72;
+    var scale = 1 - Math.abs(ratio) * 0.18;
+    var op = 1 - Math.abs(ratio) * 0.85;
+    el.style.transform = 'rotateX(' + (-rot) + 'deg) scale(' + scale + ')';
+    el.style.opacity = String(Math.max(0, op));
+  }
+}
+
+// 滚动吸附 + 循环校正 + 声效
+function pickerBindScroll(colEl, items, onChange) {
+  var n = items.length;
+  if (n === 0) return;
+  var timer = null;
+  var lastIdx = -1;
+  colEl.addEventListener('scroll', function () {
+    pickerApply3D(colEl);
+    var idx = pickerReadIndex(colEl, n);
+    if (idx !== lastIdx) {
+      lastIdx = idx;
+      pickerHaptic();
+      pickerTick();
+      if (onChange) onChange(idx);
+    }
+    // 无限循环：滚到第一段或第三段时瞬移到中间段对应位置
+    var midStart = n * PICKER.itemH;
+    var midEnd = 2 * n * PICKER.itemH;
+    if (colEl.scrollTop < midStart - n * PICKER.itemH * 0.5) {
+      colEl.scrollTop = colEl.scrollTop + n * PICKER.itemH;
+    } else if (colEl.scrollTop > midEnd + n * PICKER.itemH * 0.5) {
+      colEl.scrollTop = colEl.scrollTop - n * PICKER.itemH;
+    }
+    // 停止滚动后吸附到最近项
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      var n2 = items.length;
+      var co = colEl.clientHeight / 2 - PICKER.itemH / 2;
+      var raw = (colEl.scrollTop + co) / PICKER.itemH;
+      var snapped = Math.round(raw);
+      // 限制在中间段，避免吸附到边缘段
+      if (snapped < n2) snapped += n2;
+      if (snapped >= 2 * n2) snapped -= n2;
+      colEl.scrollTo({ top: snapped * PICKER.itemH - co, behavior: 'smooth' });
+    }, 140);
+  }, { passive: true });
+
+  // 点击某项跳转
+  colEl.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('.picker-item') : null;
+    if (!el) return;
+    var co2 = colEl.clientHeight / 2 - PICKER.itemH / 2;
+    var off = el.offsetTop - co2;
+    colEl.scrollTo({ top: off, behavior: 'smooth' });
+    pickerHaptic();
+  });
+}
+
+// 打开滚轮（仅记工时：工人/工种/工时 三列）
+function openRecordPicker() {
+  var workers = [];
+  var sel = document.getElementById('worker-select-hours');
+  var selWorkerId = sel ? sel.value : '';
+  for (var i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].value) workers.push({ id: sel.options[i].value, text: sel.options[i].text });
+  }
+  if (workers.length === 0) { toast('还没有工人，请先添加工人'); return; }
+
+  getWorkTypes().then(function (types) {
+    var typeItems = types.map(function (t) { return { id: t.id, text: t.name }; });
+    var hoursItems = [];
+    // 工时：0 ~ 24，步进 0.5
+    for (var h = 0; h <= 24; h += 0.5) hoursItems.push({ id: h, text: (h % 1 === 0 ? String(h) : h.toFixed(1)) });
+
+    var wIdx = 0;
+    for (var wi = 0; wi < workers.length; wi++) if (workers[wi].id === selWorkerId) { wIdx = wi; break; }
+
+    var ts = document.getElementById('worker-select-worktype');
+    var curTypeId = ts ? ts.value : '';
+    var tIdx = 0;
+    for (var ti = 0; ti < typeItems.length; ti++) if (typeItems[ti].id === curTypeId) { tIdx = ti; break; }
+
+    var hInput = document.getElementById('hours-input');
+    var hoursCur = parseFloat(hInput ? hInput.value : '0') || 0;
+
+    PICKER.mode = 'hours';
+    PICKER.workers = workers;
+    PICKER.types = typeItems;
+    PICKER.hours = hoursItems;
+    PICKER.workerSel = workers[wIdx].id;
+    PICKER.typeSel = typeItems.length ? typeItems[tIdx].id : '';
+    PICKER.hoursSel = hoursCur;
+
+    var bg = document.getElementById('record-picker-bg');
+    document.getElementById('picker-title').textContent = '记工时';
+    bg.classList.add('show');
+
+    // 克隆重建三列（彻底清除旧的滚动监听，避免重复绑定）
+    var oldW = document.getElementById('picker-col-worker');
+    var oldT = document.getElementById('picker-col-type');
+    var oldH = document.getElementById('picker-col-hours');
+    var colW = oldW.cloneNode(false);
+    var colT = oldT.cloneNode(false);
+    var colH = oldH.cloneNode(false);
+    oldW.parentNode.replaceChild(colW, oldW);
+    oldT.parentNode.replaceChild(colT, oldT);
+    oldH.parentNode.replaceChild(colH, oldH);
+    colW.style.display = ''; colT.style.display = ''; colH.style.display = '';
+
+    pickerFill(colW, workers, wIdx);
+    pickerFill(colT, typeItems, tIdx);
+    var hIdx = 0;
+    for (var hi = 0; hi < hoursItems.length; hi++) if (Math.abs(hoursItems[hi].id - hoursCur) < 0.001) { hIdx = hi; break; }
+    pickerFill(colH, hoursItems, hIdx);
+
+    // 绑定滚动
+    pickerBindScroll(colW, workers, function (idx) {
+      PICKER.workerSel = workers[idx].id;
+      // 切工人时自动同步该工人的工种
+      var typeId = WORK_TYPE_ID_CACHE[workers[idx].id] || '';
+      for (var k = 0; k < typeItems.length; k++) {
+        if (typeItems[k].id === typeId) {
+          PICKER.typeSel = typeId;
+          var colT2 = document.getElementById('picker-col-type');
+          var off = (typeItems.length + k) * PICKER.itemH;
+          colT2.scrollTo({ top: off, behavior: 'smooth' });
+          break;
+        }
+      }
+    });
+    pickerBindScroll(colT, typeItems, function (idx) { PICKER.typeSel = typeItems[idx].id; });
+    pickerBindScroll(colH, hoursItems, function (idx) { PICKER.hoursSel = hoursItems[idx].id; });
+
+    setTimeout(function () {
+      pickerApply3D(colW); pickerApply3D(colT); pickerApply3D(colH);
+    }, 60);
+  });
+}
+
+function closeRecordPicker() {
+  document.getElementById('record-picker-bg').classList.remove('show');
+}
+
+function pickerDone() {
+  if (!PICKER.workerSel) { toast('请选择工人'); return; }
+  document.getElementById('worker-select-hours').value = PICKER.workerSel;
+  document.getElementById('worker-select-worktype').value = PICKER.typeSel;
+  document.getElementById('hours-input').value = PICKER.hoursSel;
+  if (PICKER.hoursSel > 0) addHoursRecord();
+  closeRecordPicker();
 }
 
 /* ==================== 工种（全局） ==================== */
@@ -3748,6 +4058,11 @@ openDB().then(function () {
   renderLedgerList();
   autoSnapshot();
   initGestureLock();
+  // 绑定滚轮取消/完成
+  var pc = document.getElementById('picker-cancel');
+  var pd = document.getElementById('picker-done');
+  if (pc) pc.addEventListener('click', closeRecordPicker);
+  if (pd) pd.addEventListener('click', pickerDone);
 }).catch(function (err) {
   toast('数据库初始化失败：' + err.message);
 });
