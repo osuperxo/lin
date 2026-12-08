@@ -202,7 +202,8 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   padding:8px 8px;border-bottom:1px solid #f7f8fa;font-size:14px;
   min-width:0;border-radius:6px;margin-bottom:2px;
 }
-.rec-line .rname{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-line .rname{font-weight:600;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-line .rname.grow{flex:1}
 /* 右侧数值列：工时在上、借支在下，右边缘严格对齐 */
 .rec-line .rec-nums{display:flex;flex-direction:column;align-items:flex-end;flex:0 0 auto;gap:2px}
 .rec-line .rval{color:#f59e0b;font-size:13px;white-space:nowrap}
@@ -404,10 +405,9 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 }
 /* 查看模式下有借支的工人标记：人民币表情 */
 .rec-line .rmb{
-  flex:0 0 auto;margin-left:4px;
-  display:inline-flex;align-items:center;justify-content:center;
+  flex:1 1 auto;min-width:28px;
+  display:flex;align-items:center;justify-content:center;
   font-size:15px;line-height:1;
-  vertical-align:middle;
 }
 /* 高亮项（工时默认 8 小时）：黄色背景 */
 .picker-item.hl{
@@ -1464,10 +1464,8 @@ function enterLedger(id) {
       if (list[i].id === id) { currentLedger = list[i]; break; }
     }
     if (!currentLedger) { toast('账本不存在'); return; }
-    // 归档账本强制查看模式
-    if (currentLedger.archived) {
-      viewMode = 'view';
-    }
+    // 进入账本时总是查看模式（归档账本也保持只读）
+    viewMode = 'view';
     go('main');
   });
 }
@@ -1545,6 +1543,7 @@ function switchLedger(id) {
     }
     if (!ledger) { toast('账本不存在'); return; }
     currentLedger = ledger;
+    viewMode = 'view';   // 切换账本时总是查看模式
     closeLedgerSwitch();
     go('main');
   });
@@ -2652,7 +2651,7 @@ function renderDayList() {
         incomeEl.style.display = 'block';
         incomeEl.innerHTML =
           '<div class="rec-line income" style="border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
-            '<span class="rname">进度款收入</span>' +
+            '<span class="rname grow">进度款收入</span>' +
             '<span class="rval">+' + num(rec.progressIncome) + ' 元</span>' +
             (viewMode === 'record' ? '<button class="del-x" onclick="deleteIncome(\'' + rec.id + '\')">×</button>' : '') +
           '</div>';
@@ -2685,10 +2684,11 @@ function renderDayList() {
           hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
           advHtml = '';
         }
-        // 查看模式下，有借支的工人：名字与工时之间显示 ¥ 标记
-        var rmbTag = (!showDetail && num(it.advance) > 0) ? '<span class="rmb" title="有借支">💴</span>' : '';
+        // 查看模式下，有借支的工人：名字与工时之间居中显示人民币表情
+        var hasRmb = (!showDetail && num(it.advance) > 0);
+        var rmbTag = hasRmb ? '<span class="rmb" title="有借支">💴</span>' : '';
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
-          '<span class="rname">' + escapeHtml(wname) + '</span>' +
+          '<span class="rname' + (hasRmb ? '' : ' grow') + '">' + escapeHtml(wname) + '</span>' +
           rmbTag +
           '<div class="rec-nums">' + hoursHtml + advHtml + '</div>' +
           (showDetail ? '<button class="del-x" onclick="deleteItem(\'' + rec.id + '\',\'' + it.workerId + '\')">×</button>' : '<span style="width:16px"></span>') +
@@ -2707,7 +2707,7 @@ function renderDayList() {
           incomeEl.style.display = 'block';
           incomeEl.innerHTML =
             '<div class="rec-line income" style="border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
-              '<span class="rname">进度款收入</span>' +
+              '<span class="rname grow">进度款收入</span>' +
               '<span class="rval">+' + num(rec.progressIncome) + ' 元</span>' +
               (showDetail ? '<button class="del-x" onclick="deleteIncome(\'' + rec.id + '\')">×</button>' : '') +
             '</div>';
@@ -2828,7 +2828,7 @@ function renderDayDetail() {
         var color = w ? w.color : '#c0c8d4';
         advSum += num(it.advance);
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
-          '<span class="rname">' + escapeHtml(wname) + '</span>' +
+          '<span class="rname grow">' + escapeHtml(wname) + '</span>' +
           '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>' +
           (showDetail && it.advance ? '<span class="radv">借' + num(it.advance) + '</span>' : '') +
           (showDetail ? '<button class="del-x" onclick="ddDeleteItem(\'' + rec.id + '\',\'' + it.workerId + '\')">×</button>' : '<span style="width:16px"></span>') +
@@ -2841,7 +2841,7 @@ function renderDayDetail() {
 
       if (showDetail && rec.progressIncome) {
         html += '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
-          '<span class="rname">进度款收入</span>' +
+          '<span class="rname grow">进度款收入</span>' +
           '<span class="rval">+' + num(rec.progressIncome) + ' 元</span>' +
           '<button class="del-x" onclick="ddDeleteIncome(\'' + rec.id + '\')">×</button>' +
           '</div>';
