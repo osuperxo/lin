@@ -219,6 +219,13 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   background:rgba(220,38,38,.08);
   border-top:none;
 }
+/* 借支合计：绿色系（规则：借支=绿） */
+.sum-bar.green-bg{
+  background:rgba(22,163,74,.08);
+  border-top:none;
+}
+.sum-bar.green-bg span,
+.sum-bar.green-bg b{color:#16a34a}
 .sum-bar b{color:#1a1a1a}
 .sum-bar .red b{color:#dc2626}
 
@@ -286,6 +293,52 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .modal .row{margin-bottom:12px}
 .modal-actions{display:flex;gap:10px;margin-top:6px}
 .modal-actions button{flex:1}
+
+
+/* ===== 工人与工种管理 ===== */
+.mg-sec{margin-bottom:16px}
+.mg-sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mg-sec-title{font-size:14px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px}
+.mg-count{
+  font-size:11px;font-weight:600;color:var(--text-3);
+  background:var(--divider);border-radius:9px;padding:1px 7px;
+}
+.mg-list{display:flex;flex-direction:column;gap:6px}
+.mg-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px;border-radius:12px;background:var(--gray-bg);
+  border:1px solid var(--border);
+}
+.mg-avatar{
+  width:34px;height:34px;border-radius:10px;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:700;color:#fff;
+}
+.mg-main{flex:1;min-width:0}
+.mg-name{
+  font-size:15px;font-weight:600;color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;
+}
+.mg-name:active{opacity:.6}
+.mg-sub{display:flex;align-items:center;gap:6px;margin-top:3px}
+.mg-rate{
+  font-size:13px;font-weight:700;color:#2563eb;cursor:pointer;white-space:nowrap;
+}
+.mg-type{
+  font-size:12px;padding:3px 8px;border-radius:8px;border:1px solid var(--border);
+  background:var(--card);color:var(--text-2);max-width:96px;
+}
+.mg-del{
+  flex:0 0 auto;width:28px;height:28px;border-radius:8px;border:none;
+  background:rgba(220,38,38,.10);color:#dc2626;font-size:15px;line-height:1;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.mg-del:active{background:rgba(220,38,38,.2)}
+.mg-add-row{display:flex;gap:8px;margin-top:10px}
+.mg-empty{
+  padding:16px;text-align:center;font-size:13px;color:var(--text-3);
+  background:var(--gray-bg);border-radius:12px;border:1px dashed var(--border);
+}
 
 .toast{
   position:fixed;left:50%;bottom:60px;transform:translate(-50%,20px);
@@ -918,29 +971,26 @@ function pickerTick() {
   } catch (e) {}
 }
 
-// 为某一列填充项目：首尾各复制全部项以形成无限循环
+// 为某一列填充项目（单段，不循环）
 function pickerFill(colEl, items, selectedIndex, colored) {
   var n = items.length;
   var html = '<div class="picker-pad"></div>';
-  for (var r = 0; r < 3; r++) { // 三段，实现循环
-    for (var i = 0; i < n; i++) {
-      if (colored && items[i].color) {
-        html += '<div class="picker-item colored" data-idx="' + i + '" ' +
-          'style="background:' + hexToRgba(items[i].color, 0.85) + ';color:#fff">' +
-          escapeHtml(items[i].text) + '</div>';
-      } else {
-        html += '<div class="picker-item" data-idx="' + i + '">' + escapeHtml(items[i].text) + '</div>';
-      }
+  for (var i = 0; i < n; i++) {
+    if (colored && items[i].color) {
+      html += '<div class="picker-item colored" data-idx="' + i + '" ' +
+        'style="background:' + hexToRgba(items[i].color, 0.85) + ';color:#fff">' +
+        escapeHtml(items[i].text) + '</div>';
+    } else {
+      html += '<div class="picker-item" data-idx="' + i + '">' + escapeHtml(items[i].text) + '</div>';
     }
   }
   html += '<div class="picker-pad"></div>';
   colEl.innerHTML = html;
-  // 初始滚到中间段的选中项：该项顶部 - (可视高/2 - 项高/2)
+  // 初始滚到选中项：该项顶部 - (可视高/2 - 项高/2)
   function applyInitial() {
     var h = colEl.clientHeight || 180; // 面板刚显示时可能为 0，兜底 180
     var centerOffset = h / 2 - PICKER.itemH / 2;
-    // 必须加上顶部 pad 偏移
-    var target = PICKER.padH + (n + selectedIndex) * PICKER.itemH - centerOffset;
+    var target = PICKER.padH + selectedIndex * PICKER.itemH - centerOffset;
     if (target < 0) target = 0;
     colEl.scrollTop = target;
     pickerApply3D(colEl);
@@ -956,8 +1006,9 @@ function pickerReadIndex(colEl, n) {
   if (n <= 0) return 0;
   var center = colEl.scrollTop + (colEl.clientHeight / 2) - (PICKER.itemH / 2);
   var raw = Math.round((center - PICKER.padH) / PICKER.itemH);
-  var idx = ((raw % n) + n) % n;
-  return idx;
+  if (raw < 0) raw = 0;
+  if (raw > n - 1) raw = n - 1;
+  return raw;
 }
 
 // 3D 圆柱效果：根据每项距中心的距离设置旋转和透明度
@@ -983,14 +1034,19 @@ function pickerApply3D(colEl) {
   }
 }
 
-// 滚动吸附 + 循环校正 + 声效
+// 滚动吸附 + 声效震动
 function pickerBindScroll(colEl, items, onChange) {
   var n = items.length;
   if (n === 0) return;
   var timer = null;
   var lastIdx = -1;
+  var settling = false;   // 正在吸附：忽略本次 scroll，避免自我触发回弹
+
   colEl.addEventListener('scroll', function () {
+    if (settling) return;          // 吸附动画产生的滚动，忽略
+
     pickerApply3D(colEl);
+
     var idx = pickerReadIndex(colEl, n);
     if (idx !== lastIdx) {
       lastIdx = idx;
@@ -998,36 +1054,43 @@ function pickerBindScroll(colEl, items, onChange) {
       pickerTick();
       if (onChange) onChange(idx);
     }
-    // 无限循环：滚到第一段或第三段时瞬移到中间段对应位置
-    var midStart = PICKER.padH + n * PICKER.itemH;
-    var midEnd = PICKER.padH + 2 * n * PICKER.itemH;
-    if (colEl.scrollTop < midStart - n * PICKER.itemH * 0.5) {
-      colEl.scrollTop = colEl.scrollTop + n * PICKER.itemH;
-    } else if (colEl.scrollTop > midEnd + n * PICKER.itemH * 0.5) {
-      colEl.scrollTop = colEl.scrollTop - n * PICKER.itemH;
-    }
-    // 停止滚动后吸附到最近项
+
+    // 停止滚动后再吸附（取消未完成的吸附计划）
     clearTimeout(timer);
     timer = setTimeout(function () {
-      var n2 = items.length;
+      settling = true;
+
+      // 吸附到最近的一项
       var co = colEl.clientHeight / 2 - PICKER.itemH / 2;
       var raw = (colEl.scrollTop + co - PICKER.padH) / PICKER.itemH;
       var snapped = Math.round(raw);
-      // 限制在中间段，避免吸附到边缘段
-      if (snapped < n2) snapped += n2;
-      if (snapped >= 2 * n2) snapped -= n2;
+      if (snapped < 0) snapped = 0;
+      if (snapped > n - 1) snapped = n - 1;
       colEl.scrollTo({ top: PICKER.padH + snapped * PICKER.itemH - co, behavior: 'smooth' });
-    }, 140);
+
+      // 吸附结束后解冻
+      setTimeout(function () {
+        settling = false;
+        pickerApply3D(colEl);
+      }, 220);
+    }, 130);
   }, { passive: true });
 
-  // 点击某项跳转
+  // 点击某项：直接瞬时定位（用无动画避免回弹）
   colEl.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('.picker-item') : null;
     if (!el) return;
     var co2 = colEl.clientHeight / 2 - PICKER.itemH / 2;
     var off = el.offsetTop - co2;
-    colEl.scrollTo({ top: off, behavior: 'smooth' });
+    settling = true;
+    colEl.scrollTop = off;   // 无动画定位
     pickerHaptic();
+    setTimeout(function () {
+      settling = false;
+      pickerApply3D(colEl);
+      var i2 = pickerReadIndex(colEl, n);
+      if (i2 !== lastIdx) { lastIdx = i2; if (onChange) onChange(i2); }
+    }, 30);
   });
 }
 
@@ -2235,43 +2298,68 @@ function renderManageBody() {
 
     var html = '';
 
-    // ---- 工人列表 ----
-    html += '<div style="font-size:14px;font-weight:600;margin:4px 0 8px">工人（' + workers.length + '）</div>';
+    // ===== 工人 =====
+    html += '<div class="mg-sec">' +
+      '<div class="mg-sec-head">' +
+        '<div class="mg-sec-title">工人 <span class="mg-count">' + workers.length + '</span></div>' +
+      '</div>';
+
     if (workers.length === 0) {
-      html += '<div class="hint" style="padding:6px 0">暂无工人</div>';
-    }
-    for (var i = 0; i < workers.length; i++) {
-      var w = workers[i];
-      html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f7f8fa">' +
-        '<span class="legend-dot" style="background:' + (w.color || '#c0c8d4') + '"></span>' +
-        '<span onclick="renameWorker(\'' + w.id + '\')" style="flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;color:var(--text)" title="点击改名">' + escapeHtml(w.name) + '</span>' +
-        '<select onchange="changeWorkerType(\'' + w.id + '\',this.value)" style="font-size:13px;padding:5px;width:88px">' +
-          workTypeOptions(workTypes, w.workTypeId) +
-        '</select>' +
-        '<span onclick="editWorkerRateFromManage(\'' + w.id + '\')" style="font-size:14px;font-weight:600;color:#2563eb;cursor:pointer;white-space:nowrap;flex:0 0 auto">' + num(w.hourlyRate) + '元/时</span>' +
-        '<button class="btn-sm red" style="padding:5px 8px;font-size:13px" onclick="deleteWorker(\'' + w.id + '\')">删</button>' +
+      html += '<div class="mg-empty">还没有工人，点下方「新增工人」添加</div>';
+    } else {
+      html += '<div class="mg-list">';
+      for (var i = 0; i < workers.length; i++) {
+        var w = workers[i];
+        var wc = w.color || '#c0c8d4';
+        var initial = (w.name || '?').trim().charAt(0);
+        html += '<div class="mg-item">' +
+          '<div class="mg-avatar" style="background:' + wc + '">' + escapeHtml(initial) + '</div>' +
+          '<div class="mg-main">' +
+            '<div class="mg-name" onclick="renameWorker(\'' + w.id + '\')" title="点击改名">' + escapeHtml(w.name) + '</div>' +
+            '<div class="mg-sub">' +
+              '<select class="mg-type" onchange="changeWorkerType(\'' + w.id + '\',this.value)">' +
+                workTypeOptions(workTypes, w.workTypeId) +
+              '</select>' +
+              '<span class="mg-rate" onclick="editWorkerRateFromManage(\'' + w.id + '\')" title="点击修改时薪">' + num(w.hourlyRate) + '元/时</span>' +
+            '</div>' +
+          '</div>' +
+          '<button class="mg-del" onclick="deleteWorker(\'' + w.id + '\')">×</button>' +
         '</div>';
+      }
+      html += '</div>';
     }
 
-    // ---- 新增工人（位于工人与工种之间） ----
-    html += '<div style="display:flex;align-items:center;gap:8px;margin:4px 0 2px;padding:2px 0;border-top:1px dashed #e5e9f0">' +
-      '<button class="btn-sm blue" onclick="addWorkerFromManage()" style="padding:8px 14px;font-size:14px;flex:0 0 auto">新增</button>' +
-      '<span style="font-size:12px;color:#9aa3b2">添加一名工人</span>' +
+    html += '<div class="mg-add-row">' +
+      '<button class="btn-sm blue" onclick="addWorkerFromManage()" style="flex:1;padding:11px">＋ 新增工人</button>' +
       '</div>';
+    html += '</div>';
 
-    // ---- 工种管理 ----
-    html += '<div style="font-size:14px;font-weight:600;margin:14px 0 8px">工种</div>';
-    for (var j = 0; j < workTypes.length; j++) {
-      var wt = workTypes[j];
-      html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f7f8fa">' +
-        '<span style="flex:1">' + escapeHtml(wt.name) + '</span>' +
-        '<button class="btn-sm red" style="padding:5px 8px;font-size:13px" onclick="deleteWorkType(\'' + wt.id + '\')">删除</button>' +
+    // ===== 工种 =====
+    html += '<div class="mg-sec">' +
+      '<div class="mg-sec-head">' +
+        '<div class="mg-sec-title">工种 <span class="mg-count">' + workTypes.length + '</span></div>' +
+      '</div>' +
+      '<div class="mg-list">';
+
+    if (workTypes.length === 0) {
+      html += '<div class="mg-empty">还没有工种</div>';
+    } else {
+      for (var j = 0; j < workTypes.length; j++) {
+        var wt = workTypes[j];
+        html += '<div class="mg-item" style="padding:9px 10px">' +
+          '<div class="mg-avatar" style="background:#7c3aed;width:26px;height:26px;font-size:13px;border-radius:8px">' + escapeHtml((wt.name || '?').trim().charAt(0)) + '</div>' +
+          '<div class="mg-main"><div class="mg-name" style="cursor:default">' + escapeHtml(wt.name) + '</div></div>' +
+          '<button class="mg-del" onclick="deleteWorkType(\'' + wt.id + '\')">×</button>' +
         '</div>';
+      }
     }
-    html += '<div style="display:flex;gap:8px;margin-top:10px">' +
+    html += '</div>';
+
+    html += '<div class="mg-add-row">' +
       '<input type="text" id="new-work-type-input" placeholder="新工种名称" style="flex:1">' +
-      '<button class="btn-sm blue" onclick="addWorkType()" style="flex:0 0 auto">添加</button>' +
+      '<button class="btn-sm blue" onclick="addWorkType()" style="flex:0 0 auto;padding:11px 16px">添加</button>' +
       '</div>';
+    html += '</div>';
 
     body.innerHTML = html;
   });
@@ -2471,7 +2559,7 @@ function openSettleModal() {
           '</div>' +
           '<div style="display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:4px">' +
             '<span>小时 <span style="color:#f59e0b;font-weight:600">' + num(p.hours) + '</span></span>' +
-            '<span>工资 ' + num(p.wage) + '</span>' +
+            '<span>工资 <span style="color:#2563eb;font-weight:600">' + num(p.wage) + '</span></span>' +
             '<span>借支 <span style="color:#16a34a;font-weight:600">' + num(p.advance) + '</span></span>' +
           '</div>' +
           '</div>';
@@ -2483,7 +2571,7 @@ function openSettleModal() {
           '<span>总工时</span><span style="color:#f59e0b;font-weight:600">' + num(sumHours) + ' 小时</span>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-3);padding:3px 0">' +
-          '<span>总工资</span><span>' + num(sumWage) + ' 元</span>' +
+          '<span>总工资</span><span style="color:#2563eb;font-weight:600">' + num(sumWage) + ' 元</span>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-3);padding:3px 0">' +
           '<span>总借支</span><span style="color:#16a34a;font-weight:600">' + num(sumAdvance) + ' 元</span>' +
@@ -2529,7 +2617,7 @@ function renderDayList() {
     }
     if (totalEl) {
       totalEl.innerHTML = '<span style="color:var(--text-3)">当日工时合计</span>' +
-        '<span style="color:var(--text);font-weight:700">' + num(totalHours) + ' 小时</span>';
+        '<span style="color:#f59e0b;font-weight:700">' + num(totalHours) + ' 小时</span>';
     }
 
     if (!rec || ((!rec.items || rec.items.length === 0) && !rec.progressIncome)) {
@@ -2570,7 +2658,7 @@ function renderDayList() {
       }
 
       if (showDetail && advSum > 0) {
-        html += '<div class="sum-bar red-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>';
+        html += '<div class="sum-bar green-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>';
       }
 
       if (showDetail && rec.progressIncome) {
@@ -2702,7 +2790,7 @@ function renderDayDetail() {
       }
 
       if (showDetail && advSum > 0) {
-        html += '<div class="sum-bar red-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>';
+        html += '<div class="sum-bar green-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>';
       }
 
       if (showDetail && rec.progressIncome) {
