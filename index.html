@@ -311,14 +311,17 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   font-size:15px;font-weight:700;color:#fff;
 }
 .mg-main{flex:1;min-width:0}
+/* 名字与时薪同一行，水平居中对齐 */
+.mg-row1{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mg-name{
   font-size:15px;font-weight:600;color:var(--text);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;
+  flex:0 1 auto;min-width:0;
 }
 .mg-name:active{opacity:.6}
-.mg-sub{display:flex;align-items:center;gap:6px;margin-top:3px}
 .mg-rate{
-  font-size:13px;font-weight:700;color:#2563eb;cursor:pointer;white-space:nowrap;
+  font-size:13px;font-weight:700;color:#2563eb;cursor:pointer;
+  white-space:nowrap;flex:0 0 auto;
 }
 .mg-del{
   flex:0 0 auto;width:28px;height:28px;border-radius:8px;border:none;
@@ -476,7 +479,11 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
             <span>总工时</span>
           </div>
         </div>
-        <div id="newyear-countdown" style="width:120px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;margin-top:12px;padding:8px 6px;background:var(--divider);border-radius:8px">
+        <div id="work-days" style="width:120px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;margin-top:12px;padding:8px 6px;background:var(--divider);border-radius:8px">
+          <span style="color:var(--text-3);font-size:12px">📅 已开工</span>
+          <span style="color:#f59e0b;font-weight:700;font-size:15px;margin-top:2px" id="work-days-text">0 天</span>
+        </div>
+        <div id="newyear-countdown" style="width:120px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;margin-top:8px;padding:8px 6px;background:var(--divider);border-radius:8px">
           <span style="color:var(--text-3);font-size:12px">🧨 过年倒计时</span>
           <span style="color:#dc2626;font-weight:700;font-size:15px;margin-top:2px" id="newyear-countdown-text"></span>
         </div>
@@ -1211,20 +1218,13 @@ function pickerDone() {
 }
 
 /* ==================== 工种（全局） ==================== */
-var DEFAULT_WORK_TYPES = ['大工', '中工', '小工', '杂工'];
 
 function getWorkTypes() {
   return new Promise(function (resolve) {
     idbGetAll('workTypes').then(function (list) {
       if (list.length === 0) {
-        // 首次使用：写入默认工种
-        var defaults = [];
-        for (var i = 0; i < DEFAULT_WORK_TYPES.length; i++) {
-          var wt = { id: uid(), name: DEFAULT_WORK_TYPES[i], order: i };
-          defaults.push(wt);
-        }
-        var tasks = defaults.map(function (w) { return idbPut('workTypes', w); });
-        Promise.all(tasks).then(function () { resolve(defaults); });
+        // 工种默认为空，由使用者自行添加
+        resolve([]);
       } else {
         list.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
         // 按名字去重，并清理重复记录（防止历史/恢复导致的重复叠加）
@@ -1945,7 +1945,7 @@ function updateNewYearCountdown() {
   if (diff === 0) {
     el.textContent = '今天就是春节！';
   } else {
-    el.textContent = '还有 ' + diff + ' 天';
+    el.textContent = diff + ' 天';
   }
 }
 
@@ -2049,6 +2049,7 @@ function createWorker() {
     idbPut('workers', worker).then(function () {
       closeWorkerModal();
       loadWorkersThenRenderAll();
+      renderManageBody();   // 管理弹窗实时刷新
       toast('已添加工人「' + name + '」');
     });
   });
@@ -2087,6 +2088,31 @@ function renderPie(workers, records) {
   }
 
   document.getElementById('pie-total').textContent = num(total);
+
+  // 开工日数：首次记录工时那天 → 今天（含首尾）
+  var firstDate = null;
+  for (var fi = 0; fi < records.length; fi++) {
+    var ri = records[fi].items || [];
+    var hasHours = false;
+    for (var fj = 0; fj < ri.length; fj++) {
+      if (num(ri[fj].hours) > 0) { hasHours = true; break; }
+    }
+    if (hasHours) {
+      if (!firstDate || records[fi].date < firstDate) firstDate = records[fi].date;
+    }
+  }
+  var daysEl = document.getElementById('work-days-text');
+  if (daysEl) {
+    if (!firstDate) {
+      daysEl.textContent = '0 天';
+    } else {
+      var a = new Date(firstDate + 'T00:00:00');
+      var t = new Date(todayStr() + 'T00:00:00');
+      var diff = Math.floor((t - a) / 86400000) + 1;
+      if (diff < 1) diff = 1;
+      daysEl.textContent = diff + ' 天';
+    }
+  }
 
   var canvas = document.getElementById('pie-canvas');
   if (pieChart) { pieChart.destroy(); pieChart = null; }
@@ -2268,6 +2294,7 @@ function saveWorkerRate() {
     }).then(function () {
       closeEditRateModal();
       loadWorkersThenRenderAll();
+      renderManageBody();   // 管理弹窗实时刷新时薪
       toast('已更新「' + workerName + '」时薪为 ' + num(newRate) + ' 元/小时，历史工资已重算');
     });
   });
@@ -2321,8 +2348,8 @@ function renderManageBody() {
         html += '<div class="mg-item">' +
           '<div class="mg-avatar" style="background:' + wc + '">' + escapeHtml(initial) + '</div>' +
           '<div class="mg-main">' +
-            '<div class="mg-name" onclick="renameWorker(\'' + w.id + '\')" title="点击改名">' + escapeHtml(w.name) + '</div>' +
-            '<div class="mg-sub">' +
+            '<div class="mg-row1">' +
+              '<span class="mg-name" onclick="renameWorker(\'' + w.id + '\')" title="点击改名">' + escapeHtml(w.name) + '</span>' +
               '<span class="mg-rate" onclick="editWorkerRateFromManage(\'' + w.id + '\')" title="点击修改时薪">' + num(w.hourlyRate) + '元/时</span>' +
             '</div>' +
           '</div>' +
@@ -2463,25 +2490,14 @@ function deleteWorkType(workTypeId) {
       if (workTypes[i].id === workTypeId) { wt = workTypes[i]; break; }
     }
     if (!wt) { toast('工种不存在'); return; }
-    if (!confirm('确定删除工种「' + wt.name + '」吗？\n已绑定该工种的工人将变为"未设工种"。')) return;
+    if (!confirm('确定删除工种「' + wt.name + '」吗？')) return;
 
     idbDelete('workTypes', workTypeId).then(function () {
-      // 把绑定该工种的工人置空
-      idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
-        var tasks = [];
-        for (var i = 0; i < workers.length; i++) {
-          if (workers[i].workTypeId === workTypeId) {
-            workers[i].workTypeId = '';
-            tasks.push(idbPut('workers', workers[i]));
-          }
-        }
-        return Promise.all(tasks);
-      }).then(function () {
-        renderManageBody();
-        renderWorkTypeSelect('worker-select-worktype');
-        renderWorkTypeSelect('dd-worker-select-worktype');
-        toast('已删除工种「' + wt.name + '」');
-      });
+      // 工种不与工人绑定，直接刷新界面即可
+      renderManageBody();
+      renderWorkTypeSelect('worker-select-worktype');
+      renderWorkTypeSelect('dd-worker-select-worktype');
+      toast('已删除工种「' + wt.name + '」');
     });
   });
 }
@@ -2721,14 +2737,14 @@ function editItemField(recId, workerId, field) {
         it.hours = num(nv);
         it.wage = num(nv * rate);
         idbPut('dayRecords', rec).then(function () {
-          renderDayList();
+          loadWorkersThenRenderAll();   // 同时刷新饼图与明细
           toast('已更新工时');
         });
       });
     } else {
       it.advance = num(nv);
       idbPut('dayRecords', rec).then(function () {
-        renderDayList();
+        loadWorkersThenRenderAll();   // 同时刷新饼图与明细
         toast('已更新借支');
       });
     }
@@ -3157,9 +3173,9 @@ function deleteItem(recId, workerId) {
         }
         list[i].items = newItems;
         if (newItems.length === 0 && !list[i].progressIncome) {
-          idbDelete('dayRecords', recId).then(function () { renderDayList(); toast('已删除'); });
+          idbDelete('dayRecords', recId).then(function () { loadWorkersThenRenderAll(); toast('已删除'); });
         } else {
-          idbPut('dayRecords', list[i]).then(function () { renderDayList(); toast('已删除'); });
+          idbPut('dayRecords', list[i]).then(function () { loadWorkersThenRenderAll(); toast('已删除'); });
         }
         return;
       }
