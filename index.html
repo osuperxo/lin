@@ -407,7 +407,12 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .rec-line .rmb{
   flex:1 1 auto;min-width:28px;
   display:flex;align-items:center;justify-content:center;
-  font-size:15px;line-height:1;
+}
+/* 绿色小圆点（表示该工人有借支） */
+.rec-line .rmb::before{
+  content:'';display:block;
+  width:7px;height:7px;border-radius:50%;
+  background:#16a34a;
 }
 /* 高亮项（工时默认 8 小时）：黄色背景 */
 .picker-item.hl{
@@ -2686,7 +2691,7 @@ function renderDayList() {
         }
         // 查看模式下，有借支的工人：名字与工时之间居中显示人民币表情
         var hasRmb = (!showDetail && num(it.advance) > 0);
-        var rmbTag = hasRmb ? '<span class="rmb" title="有借支">💴</span>' : '';
+        var rmbTag = hasRmb ? '<span class="rmb" title="有借支"></span>' : '';
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname' + (hasRmb ? '' : ' grow') + '">' + escapeHtml(wname) + '</span>' +
           rmbTag +
