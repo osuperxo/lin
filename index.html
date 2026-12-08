@@ -579,10 +579,10 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   <div class="card" id="dd-input-area" style="display:none">
     <div class="card-title">记录</div>
     <div class="row">
-      <select id="dd-worker-select-hours" onchange="syncWorkTypeSelect('dd-worker-select-hours','dd-worker-select-worktype')"></select>
-      <select id="dd-worker-select-worktype"></select>
-      <input type="text" id="dd-hours-input" placeholder="小时" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
-      <button class="btn-sm" onclick="ddAddHours()" style="flex:0 0 auto;background:#f59e0b;color:#fff">记工时</button>
+      <select id="dd-worker-select-hours" onchange="syncWorkTypeSelect('dd-worker-select-hours','dd-worker-select-worktype')" style="display:none"></select>
+      <select id="dd-worker-select-worktype" style="display:none"></select>
+      <input type="text" id="dd-hours-input" style="display:none" inputmode="decimal">
+      <button class="btn-sm" onclick="openRecordPicker('dd')" style="flex:1;background:#f59e0b;color:#fff;padding:14px;font-size:16px">⏱ 记工时</button>
     </div>
     <div class="row">
       <select id="dd-worker-select-adv"></select>
@@ -941,6 +941,7 @@ function toast(msg) {
 
 /* ==================== 记录滚轮（工人/工种/工时 三列，iOS 风格） ==================== */
 var PICKER = {
+  scope: 'main',      // 'main' 主界面 | 'dd' 日期详情页
   workerSel: '',      // 当前选中的 workerId
   typeSel: '',        // 当前选中的 workTypeId
   hoursSel: 0,        // 当前选中的工时
@@ -1125,9 +1126,12 @@ function pickerBindScroll(colEl, items, onChange) {
 }
 
 // 打开滚轮（仅记工时：工人/工种/工时 三列）
-function openRecordPicker() {
+function openRecordPicker(scope) {
+  // scope: undefined/'main' = 主界面；'dd' = 日期详情页
+  var isDD = (scope === 'dd');
+  PICKER.scope = isDD ? 'dd' : 'main';
   var workers = [];
-  var sel = document.getElementById('worker-select-hours');
+  var sel = document.getElementById(isDD ? 'dd-worker-select-hours' : 'worker-select-hours');
   var selWorkerId = sel ? sel.value : '';
   for (var i = 0; i < sel.options.length; i++) {
     if (sel.options[i].value) {
@@ -1151,12 +1155,12 @@ function openRecordPicker() {
     var wIdx = 0;
     for (var wi = 0; wi < workers.length; wi++) if (workers[wi].id === selWorkerId) { wIdx = wi; break; }
 
-    var ts = document.getElementById('worker-select-worktype');
+    var ts = document.getElementById(isDD ? 'dd-worker-select-worktype' : 'worker-select-worktype');
     var curTypeId = ts ? ts.value : '';
     var tIdx = 0;
     for (var ti = 0; ti < typeItems.length; ti++) if (typeItems[ti].id === curTypeId) { tIdx = ti; break; }
 
-    var hInput = document.getElementById('hours-input');
+    var hInput = document.getElementById(isDD ? 'dd-hours-input' : 'hours-input');
     var hRaw = hInput ? parseFloat(hInput.value) : NaN;
     // 默认滚动到 8 小时位置；若已填过值则沿用
     var hoursCur = (!isNaN(hRaw) && hRaw > 0) ? hRaw : 8;
@@ -1210,10 +1214,13 @@ function closeRecordPicker() {
 
 function pickerDone() {
   if (!PICKER.workerSel) { toast('请选择工人'); return; }
-  document.getElementById('worker-select-hours').value = PICKER.workerSel;
-  document.getElementById('worker-select-worktype').value = PICKER.typeSel;
-  document.getElementById('hours-input').value = PICKER.hoursSel;
-  if (PICKER.hoursSel > 0) addHoursRecord();
+  var isDD = (PICKER.scope === 'dd');
+  document.getElementById(isDD ? 'dd-worker-select-hours' : 'worker-select-hours').value = PICKER.workerSel;
+  document.getElementById(isDD ? 'dd-worker-select-worktype' : 'worker-select-worktype').value = PICKER.typeSel;
+  document.getElementById(isDD ? 'dd-hours-input' : 'hours-input').value = PICKER.hoursSel;
+  if (PICKER.hoursSel > 0) {
+    if (isDD) ddAddHours(); else addHoursRecord();
+  }
   closeRecordPicker();
 }
 
@@ -1998,7 +2005,7 @@ function renderDDWorkerSelects(workers) {
   var selA = document.getElementById('dd-worker-select-adv');
   var html = '<option value="">选择工人</option>';
   for (var i = 0; i < workers.length; i++) {
-    html += '<option value="' + workers[i].id + '">' + escapeHtml(workers[i].name) + '</option>';
+    html += '<option value="' + workers[i].id + '" data-color="' + (workers[i].color || '#c0c8d4') + '">' + escapeHtml(workers[i].name) + '</option>';
   }
   selH.innerHTML = html;
   selA.innerHTML = html;
@@ -2704,7 +2711,13 @@ function renderDayList() {
 }
 
 /* ==================== 编辑工人记录字段（工时/借支） ==================== */
-function editItemField(recId, workerId, field) {
+function editItemField(recId, workerId, field, from) {
+  // from: undefined/'main' = 主界面；'dd' = 日期详情页
+  var isDD = (from === 'dd');
+  function refreshAfterEdit() {
+    if (isDD) { renderDayDetail(); }
+    else { loadWorkersThenRenderAll(); }   // 主界面：同时刷新饼图与明细
+  }
   if (!currentLedger) return;
   idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (list) {
     var rec = null;
@@ -2738,14 +2751,14 @@ function editItemField(recId, workerId, field) {
         it.hours = num(nv);
         it.wage = num(nv * rate);
         idbPut('dayRecords', rec).then(function () {
-          loadWorkersThenRenderAll();   // 同时刷新饼图与明细
+          refreshAfterEdit();
           toast('已更新工时');
         });
       });
     } else {
       it.advance = num(nv);
       idbPut('dayRecords', rec).then(function () {
-        loadWorkersThenRenderAll();   // 同时刷新饼图与明细
+        refreshAfterEdit();
         toast('已更新借支');
       });
     }
@@ -2810,10 +2823,18 @@ function renderDayDetail() {
         var wname = (it.workerName && it.workerName.trim()) ? it.workerName : (w ? w.name : '已删除工人');
         var color = w ? w.color : '#c0c8d4';
         advSum += num(it.advance);
+        // 记录模式下工时/借支可点击修改（与今日明细一致）
+        var hoursHtml, advHtml;
+        if (showDetail) {
+          hoursHtml = '<span class="rval" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'hours\',\'dd\')" style="cursor:pointer">' + (it.hours > 0 ? num(it.hours) + '小时' : '＋记工时') + '</span>';
+          advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\',\'dd\')" style="cursor:pointer">' + (it.advance ? '借' + num(it.advance) : '＋借支') + '</span>';
+        } else {
+          hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
+          advHtml = '';
+        }
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname grow">' + escapeHtml(wname) + '</span>' +
-          '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>' +
-          (showDetail && it.advance ? '<span class="radv">借' + num(it.advance) + '</span>' : '') +
+          '<div class="rec-nums">' + hoursHtml + advHtml + '</div>' +
           (showDetail ? '<button class="del-x" onclick="ddDeleteItem(\'' + rec.id + '\',\'' + it.workerId + '\')">×</button>' : '<span style="width:16px"></span>') +
           '</div>';
       }
