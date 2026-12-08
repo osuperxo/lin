@@ -2333,7 +2333,8 @@ function renderManageBody() {
       for (var i = 0; i < workers.length; i++) {
         var w = workers[i];
         var wc = w.color || '#c0c8d4';
-        var initial = (w.name || '?').trim().charAt(0);
+        var nm = (w.name || '').trim();
+        var initial = nm ? nm.charAt(nm.length - 1) : '?';   // 取名字最后一个字
         html += '<div class="mg-item">' +
           '<div class="mg-avatar" style="background:' + wc + '">' + escapeHtml(initial) + '</div>' +
           '<div class="mg-main">' +
