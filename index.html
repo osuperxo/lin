@@ -409,7 +409,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   width:7px;height:7px;border-radius:50%;
   background:#16a34a;
 }
-/* 高亮项（工时默认 8 小时）：黄色背景 */
+/* 高亮项（工时 4 小时 / 8 小时）：黄色背景 */
 .picker-item.hl{
   margin:0 14px;border-radius:8px;
   background:#f59e0b;color:#fff;font-weight:700;
@@ -986,17 +986,27 @@ function pickerTick() {
 }
 
 // 为某一列填充项目（单段，不循环）
-function pickerFill(colEl, items, selectedIndex, colored, highlightId) {
+function pickerFill(colEl, items, selectedIndex, colored, highlightIds) {
   var n = items.length;
+  // 高亮值统一成数组（支持单个或多个）
+  var hlList = [];
+  if (highlightIds !== undefined && highlightIds !== null) {
+    hlList = Array.isArray(highlightIds) ? highlightIds : [highlightIds];
+  }
+  function isHl(v) {
+    for (var q = 0; q < hlList.length; q++) {
+      if (Math.abs(Number(v) - Number(hlList[q])) < 0.001) return true;
+    }
+    return false;
+  }
   var html = '<div class="picker-pad"></div>';
   for (var i = 0; i < n; i++) {
     if (colored && items[i].color) {
       html += '<div class="picker-item colored" data-idx="' + i + '" ' +
         'style="background:' + hexToRgba(items[i].color, 0.85) + ';color:#fff">' +
         escapeHtml(items[i].text) + '</div>';
-    } else if (highlightId !== undefined && highlightId !== null &&
-               Math.abs(Number(items[i].id) - Number(highlightId)) < 0.001) {
-      // 高亮项（如默认 8 小时）：黄色背景
+    } else if (isHl(items[i].id)) {
+      // 高亮项（如 4 小时 / 8 小时）：黄色背景
       html += '<div class="picker-item hl" data-idx="' + i + '">' + escapeHtml(items[i].text) + '</div>';
     } else {
       html += '<div class="picker-item" data-idx="' + i + '">' + escapeHtml(items[i].text) + '</div>';
@@ -1177,7 +1187,7 @@ function openRecordPicker() {
     pickerFill(colT, typeItems, tIdx);
     var hIdx = 0;
     for (var hi = 0; hi < hoursItems.length; hi++) if (Math.abs(hoursItems[hi].id - hoursCur) < 0.001) { hIdx = hi; break; }
-    pickerFill(colH, hoursItems, hIdx, false, 8);
+    pickerFill(colH, hoursItems, hIdx, false, [4, 8]);
 
     // 绑定滚动
     pickerBindScroll(colW, workers, function (idx) {
@@ -1980,19 +1990,37 @@ function loadWorkersThenRenderAll() {
   ]).then(function (res) {
     var workers = res[0];
     var records = res[1];
-    renderWorkerSelects(workers);
+    renderWorkerSelects(workers, records);
     renderPie(workers, records);
     renderDayList();
   });
 }
 
 /* ==================== 工人 ==================== */
-function renderWorkerSelects(workers) {
+function renderWorkerSelects(workers, records) {
   var selH = document.getElementById('worker-select-hours');
   var selA = document.getElementById('worker-select-adv');
+
+  // 统计各工人累计工时，用于排序（与工时分布一致：工时降序）
+  var totals = {};
+  if (records) {
+    for (var r = 0; r < records.length; r++) {
+      var its = records[r].items || [];
+      for (var rj = 0; rj < its.length; rj++) {
+        totals[its[rj].workerId] = num((totals[its[rj].workerId] || 0) + num(its[rj].hours));
+      }
+    }
+  }
+  // 复制并排序：工时高的在前，没有工时的按原顺序排在后面
+  var sorted = workers.slice().sort(function (a, b) {
+    var ha = totals[a.id] || 0;
+    var hb = totals[b.id] || 0;
+    return hb - ha;
+  });
+
   var html = '<option value="">选择工人</option>';
-  for (var i = 0; i < workers.length; i++) {
-    html += '<option value="' + workers[i].id + '" data-color="' + (workers[i].color || '#c0c8d4') + '">' + escapeHtml(workers[i].name) + '</option>';
+  for (var i = 0; i < sorted.length; i++) {
+    html += '<option value="' + sorted[i].id + '" data-color="' + (sorted[i].color || '#c0c8d4') + '">' + escapeHtml(sorted[i].name) + '</option>';
   }
   selH.innerHTML = html;
   selA.innerHTML = html;
