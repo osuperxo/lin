@@ -188,6 +188,30 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .legend-name:active{color:#2563eb}
 .legend-medal{margin-left:3px;font-size:12px;flex:0 0 auto}
 .legend-hours{color:#f59e0b;font-size:12px;white-space:nowrap;flex:0 0 auto;margin-left:4px}
+
+/* ===== 已开工 / 过年倒计时 斜切双栏 ===== */
+.split-box{
+  position:relative;display:flex;width:120px;height:58px;
+  border-radius:8px;overflow:hidden;background:var(--divider);
+}
+.split-half{
+  flex:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  position:relative;z-index:2;
+}
+/* 左半：已开工 —— 淡黄背景（工时色系） */
+.split-half.left{background:rgba(245,158,11,.12)}
+/* 右半：过年 —— 淡红背景（喜庆色系） */
+.split-half.right{background:rgba(220,38,38,.10)}
+.split-half .lbl{font-size:11px;color:var(--text-3);line-height:1.2}
+.split-half .val{font-size:15px;font-weight:700;margin-top:1px;line-height:1.1}
+/* 斜切分割线 */
+.split-box::before{
+  content:'';position:absolute;top:0;bottom:0;left:50%;
+  width:1px;background:var(--border);
+  transform:rotate(12deg) scaleY(1.6);z-index:1;
+}
+
 .legend-pct{color:#6b7280;font-size:12px;font-weight:500;white-space:nowrap;flex:0 0 auto}
 
 /* ===== 今日明细 ===== */
@@ -479,13 +503,15 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
             <span>总工时</span>
           </div>
         </div>
-        <div id="work-days" style="width:120px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;margin-top:12px;padding:8px 6px;background:var(--divider);border-radius:8px">
-          <span style="color:var(--text-3);font-size:12px">🏗️ 已开工</span>
-          <span style="color:#f59e0b;font-weight:700;font-size:15px;margin-top:2px" id="work-days-text">0 天</span>
-        </div>
-        <div id="newyear-countdown" style="width:120px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;margin-top:8px;padding:8px 6px;background:var(--divider);border-radius:8px">
-          <span style="color:var(--text-3);font-size:12px">🧨 过年倒计时</span>
-          <span style="color:#dc2626;font-weight:700;font-size:15px;margin-top:2px" id="newyear-countdown-text"></span>
+        <div class="split-box" style="margin-top:8px">
+          <div class="split-half left">
+            <span class="lbl">⏳ 已开工</span>
+            <span class="val" style="color:#f59e0b" id="work-days-text">0 天</span>
+          </div>
+          <div class="split-half right">
+            <span class="lbl">🧧 距过年</span>
+            <span class="val" style="color:#dc2626" id="newyear-countdown-text"></span>
+          </div>
         </div>
       </div>
       <div class="legend" id="legend"></div>
