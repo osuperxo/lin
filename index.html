@@ -100,11 +100,6 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .row{display:flex;gap:10px;margin-bottom:10px}
 .row>*{flex:1;min-width:0}
 
-.btn-primary{
-  width:100%;padding:15px;background:#2563eb;color:#fff;border:none;border-radius:14px;
-  font-size:16px;font-weight:600;font-family:inherit;cursor:pointer;
-}
-.btn-primary:active{opacity:.85}
 .btn-sm{
   padding:9px 14px;border-radius:10px;font-size:14px;font-family:inherit;cursor:pointer;
   border:none;white-space:nowrap;
@@ -130,13 +125,6 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   padding:4px 8px;cursor:pointer;flex:0 0 auto;
 }
 .ledger-settings:active{color:#2563eb}
-.ledger-move-group{display:flex;flex-direction:row;gap:4px;flex:0 0 auto;margin-right:6px}
-.ledger-move{
-  background:#f0f2f5;border:none;color:#556;font-size:13px;width:26px;height:26px;
-  border-radius:4px;cursor:pointer;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;
-}
-.ledger-move:active{background:#e5e9f0;color:#2563eb}
-.ledger-move-holder{width:26px;height:26px;display:inline-block}
 
 /* ===== 手势密码锁 ===== */
 .gesture-lock{
@@ -201,8 +189,6 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .legend-medal{margin-left:3px;font-size:12px;flex:0 0 auto}
 .legend-hours{color:#f59e0b;font-size:12px;white-space:nowrap;flex:0 0 auto;margin-left:4px}
 .legend-pct{color:#6b7280;font-size:12px;font-weight:500;white-space:nowrap;flex:0 0 auto}
-.legend-edit{background:none;border:none;padding:0 0 0 2px;cursor:pointer;font-size:13px;color:#c0c8d4;line-height:1;flex:0 0 auto}
-.legend-edit:active{color:#2563eb}
 
 /* ===== 今日明细 ===== */
 #day-list, #dd-day-list{
@@ -212,16 +198,18 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   row-gap:4px;
 }
 .rec-line{
-  display:flex;align-items:center;justify-content:space-between;
+  display:flex;align-items:center;
   padding:8px 8px;border-bottom:1px solid #f7f8fa;font-size:14px;
   min-width:0;border-radius:6px;margin-bottom:2px;
 }
 .rec-line .rname{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rec-line .rval{color:#f59e0b;margin-right:6px;font-size:13px;white-space:nowrap}
-.rec-line .radv{color:#16a34a;font-size:13px;white-space:nowrap;text-align:right}
+/* 右侧数值列：工时在上、借支在下，右边缘严格对齐 */
+.rec-line .rec-nums{display:flex;flex-direction:column;align-items:flex-end;flex:0 0 auto;gap:2px}
+.rec-line .rval{color:#f59e0b;font-size:13px;white-space:nowrap}
+.rec-line .radv{color:#16a34a;font-size:12px;white-space:nowrap;text-align:right}
 .rec-line.income .rval{color:#dc2626}
 .rec-line.income .rname{color:#dc2626;font-weight:600}
-.rec-line .del-x{color:#c0c8d4;background:none;border:none;font-size:16px;padding:0 0 0 6px;cursor:pointer;line-height:1}
+.rec-line .del-x{color:#c0c8d4;background:none;border:none;font-size:16px;padding:0 0 0 8px;cursor:pointer;line-height:1}
 
 .sum-bar{
   display:flex;justify-content:space-between;padding:8px 10px;margin-top:4px;
@@ -232,7 +220,6 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   border-top:none;
 }
 .sum-bar b{color:#1a1a1a}
-.sum-bar .green b{color:#16a34a}
 .sum-bar .red b{color:#dc2626}
 
 /* ===== 日历（iPhone 16 适配） ===== */
@@ -357,6 +344,11 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   padding:0 4px;
   transition:opacity .1s linear;
 }
+/* 工人列：彩色背景块，圆角内缩，避免连成一片 */
+.picker-item.colored{
+  margin:0 10px;border-radius:8px;color:#fff;
+  text-shadow:0 1px 2px rgba(0,0,0,.25);
+}
 .picker-col-label{
   display:flex;margin-top:6px;
 }
@@ -454,7 +446,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <select id="worker-select-hours" onchange="syncWorkTypeSelect('worker-select-hours','worker-select-worktype')" style="display:none"></select>
       <select id="worker-select-worktype" onchange="" style="display:none"></select>
       <input type="text" id="hours-input" style="display:none" inputmode="decimal">
-      <button class="btn-sm" onclick="openRecordPicker()" style="flex:1;background:#f59e0b;color:#fff;padding:14px;font-size:16px">⏱ 记工时（滚轮选择）</button>
+      <button class="btn-sm" onclick="openRecordPicker()" style="flex:1;background:#f59e0b;color:#fff;padding:14px;font-size:16px">⏱ 记工时</button>
     </div>
 
     <div class="row">
@@ -754,7 +746,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <div class="picker-col" id="picker-col-type"></div>
       <div class="picker-col" id="picker-col-hours"></div>
     </div>
-    <div class="picker-col-label">
+    <div class="picker-col-label" id="picker-col-label">
       <span>工人</span><span>工种</span><span>工时</span>
     </div>
   </div>
@@ -883,17 +875,16 @@ var PICKER = {
   workerSel: '',      // 当前选中的 workerId
   typeSel: '',        // 当前选中的 workTypeId
   hoursSel: 0,        // 当前选中的工时
-  workers: [],        // [{id,name}]
-  types: [],          // [{id,name}]
-  onDone: null,
-  itemH: 36,
-  openFlag: false
+  itemH: 36,          // .picker-item 高度，必须与 CSS 一致
+  padH: 72            // .picker-pad 高度，必须与 CSS 一致
 };
 
 function pickerHaptic() {
-  try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+  // iOS 闹钟式轻触感：极短、极轻
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
 }
 function pickerTick() {
+  // iOS 闹钟编辑的“哒”声：极短噪声脉冲 + 轻微滤波，不用音调正弦
   try {
     var ctx = window._pkCtx;
     if (!ctx) {
@@ -902,20 +893,44 @@ function pickerTick() {
       ctx = new AC(); window._pkCtx = ctx;
     }
     if (ctx.state === 'suspended') ctx.resume();
-    var o = ctx.createOscillator(), g = ctx.createGain();
-    o.connect(g); g.connect(ctx.destination);
-    o.frequency.value = 1200; g.gain.value = 0.05; o.type = 'sine';
-    o.start(); o.stop(ctx.currentTime + 0.035);
+
+    var dur = 0.018; // 18ms，非常短促
+    var buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < data.length; i++) {
+      // 指数衰减噪声，模拟机械咔哒
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 3);
+    }
+    var src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    var bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2600;
+    bp.Q.value = 1.2;
+
+    var g = ctx.createGain();
+    g.gain.value = 0.07;
+
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+    src.start();
+    src.stop(ctx.currentTime + dur);
   } catch (e) {}
 }
 
 // 为某一列填充项目：首尾各复制全部项以形成无限循环
-function pickerFill(colEl, items, selectedIndex) {
+function pickerFill(colEl, items, selectedIndex, colored) {
   var n = items.length;
   var html = '<div class="picker-pad"></div>';
   for (var r = 0; r < 3; r++) { // 三段，实现循环
     for (var i = 0; i < n; i++) {
-      html += '<div class="picker-item" data-idx="' + i + '">' + escapeHtml(items[i].text) + '</div>';
+      if (colored && items[i].color) {
+        html += '<div class="picker-item colored" data-idx="' + i + '" ' +
+          'style="background:' + hexToRgba(items[i].color, 0.85) + ';color:#fff">' +
+          escapeHtml(items[i].text) + '</div>';
+      } else {
+        html += '<div class="picker-item" data-idx="' + i + '">' + escapeHtml(items[i].text) + '</div>';
+      }
     }
   }
   html += '<div class="picker-pad"></div>';
@@ -924,7 +939,8 @@ function pickerFill(colEl, items, selectedIndex) {
   function applyInitial() {
     var h = colEl.clientHeight || 180; // 面板刚显示时可能为 0，兜底 180
     var centerOffset = h / 2 - PICKER.itemH / 2;
-    var target = (n + selectedIndex) * PICKER.itemH - centerOffset;
+    // 必须加上顶部 pad 偏移
+    var target = PICKER.padH + (n + selectedIndex) * PICKER.itemH - centerOffset;
     if (target < 0) target = 0;
     colEl.scrollTop = target;
     pickerApply3D(colEl);
@@ -939,7 +955,7 @@ function pickerFill(colEl, items, selectedIndex) {
 function pickerReadIndex(colEl, n) {
   if (n <= 0) return 0;
   var center = colEl.scrollTop + (colEl.clientHeight / 2) - (PICKER.itemH / 2);
-  var raw = Math.round(center / PICKER.itemH);
+  var raw = Math.round((center - PICKER.padH) / PICKER.itemH);
   var idx = ((raw % n) + n) % n;
   return idx;
 }
@@ -983,8 +999,8 @@ function pickerBindScroll(colEl, items, onChange) {
       if (onChange) onChange(idx);
     }
     // 无限循环：滚到第一段或第三段时瞬移到中间段对应位置
-    var midStart = n * PICKER.itemH;
-    var midEnd = 2 * n * PICKER.itemH;
+    var midStart = PICKER.padH + n * PICKER.itemH;
+    var midEnd = PICKER.padH + 2 * n * PICKER.itemH;
     if (colEl.scrollTop < midStart - n * PICKER.itemH * 0.5) {
       colEl.scrollTop = colEl.scrollTop + n * PICKER.itemH;
     } else if (colEl.scrollTop > midEnd + n * PICKER.itemH * 0.5) {
@@ -995,12 +1011,12 @@ function pickerBindScroll(colEl, items, onChange) {
     timer = setTimeout(function () {
       var n2 = items.length;
       var co = colEl.clientHeight / 2 - PICKER.itemH / 2;
-      var raw = (colEl.scrollTop + co) / PICKER.itemH;
+      var raw = (colEl.scrollTop + co - PICKER.padH) / PICKER.itemH;
       var snapped = Math.round(raw);
       // 限制在中间段，避免吸附到边缘段
       if (snapped < n2) snapped += n2;
       if (snapped >= 2 * n2) snapped -= n2;
-      colEl.scrollTo({ top: snapped * PICKER.itemH - co, behavior: 'smooth' });
+      colEl.scrollTo({ top: PICKER.padH + snapped * PICKER.itemH - co, behavior: 'smooth' });
     }, 140);
   }, { passive: true });
 
@@ -1021,12 +1037,20 @@ function openRecordPicker() {
   var sel = document.getElementById('worker-select-hours');
   var selWorkerId = sel ? sel.value : '';
   for (var i = 0; i < sel.options.length; i++) {
-    if (sel.options[i].value) workers.push({ id: sel.options[i].value, text: sel.options[i].text });
+    if (sel.options[i].value) {
+      workers.push({
+        id: sel.options[i].value,
+        text: sel.options[i].text,
+        color: sel.options[i].getAttribute('data-color') || '#c0c8d4'
+      });
+    }
   }
   if (workers.length === 0) { toast('还没有工人，请先添加工人'); return; }
 
   getWorkTypes().then(function (types) {
     var typeItems = types.map(function (t) { return { id: t.id, text: t.name }; });
+    // 工种兜底：极端情况下（去重后为空）至少保留一项，避免空白列
+    if (typeItems.length === 0) typeItems.push({ id: '', text: '未设工种' });
     var hoursItems = [];
     // 工时：0 ~ 24，步进 0.5
     for (var h = 0; h <= 24; h += 0.5) hoursItems.push({ id: h, text: (h % 1 === 0 ? String(h) : h.toFixed(1)) });
@@ -1040,12 +1064,13 @@ function openRecordPicker() {
     for (var ti = 0; ti < typeItems.length; ti++) if (typeItems[ti].id === curTypeId) { tIdx = ti; break; }
 
     var hInput = document.getElementById('hours-input');
-    var hoursCur = parseFloat(hInput ? hInput.value : '0') || 0;
+    var hRaw = hInput ? parseFloat(hInput.value) : NaN;
+    // 默认滚动到 8 小时位置；若已填过值则沿用
+    var hoursCur = (!isNaN(hRaw) && hRaw > 0) ? hRaw : 8;
 
-    PICKER.mode = 'hours';
-    PICKER.workers = workers;
-    PICKER.types = typeItems;
-    PICKER.hours = hoursItems;
+    // 恢复三列标签
+    var labelBox2 = document.getElementById('picker-col-label');
+    if (labelBox2) labelBox2.innerHTML = '<span>工人</span><span>工种</span><span>工时</span>';
     PICKER.workerSel = workers[wIdx].id;
     PICKER.typeSel = typeItems.length ? typeItems[tIdx].id : '';
     PICKER.hoursSel = hoursCur;
@@ -1065,8 +1090,9 @@ function openRecordPicker() {
     oldT.parentNode.replaceChild(colT, oldT);
     oldH.parentNode.replaceChild(colH, oldH);
     colW.style.display = ''; colT.style.display = ''; colH.style.display = '';
+    colW.style.flex = ''; colW.style.margin = '';
 
-    pickerFill(colW, workers, wIdx);
+    pickerFill(colW, workers, wIdx, true);
     pickerFill(colT, typeItems, tIdx);
     var hIdx = 0;
     for (var hi = 0; hi < hoursItems.length; hi++) if (Math.abs(hoursItems[hi].id - hoursCur) < 0.001) { hIdx = hi; break; }
@@ -1081,7 +1107,7 @@ function openRecordPicker() {
         if (typeItems[k].id === typeId) {
           PICKER.typeSel = typeId;
           var colT2 = document.getElementById('picker-col-type');
-          var off = (typeItems.length + k) * PICKER.itemH;
+          var off = PICKER.padH + (typeItems.length + k) * PICKER.itemH - (document.getElementById('picker-col-type').clientHeight / 2 - PICKER.itemH / 2);
           colT2.scrollTo({ top: off, behavior: 'smooth' });
           break;
         }
@@ -1886,7 +1912,7 @@ function renderWorkerSelects(workers) {
   var selA = document.getElementById('worker-select-adv');
   var html = '<option value="">选择工人</option>';
   for (var i = 0; i < workers.length; i++) {
-    html += '<option value="' + workers[i].id + '">' + escapeHtml(workers[i].name) + '</option>';
+    html += '<option value="' + workers[i].id + '" data-color="' + (workers[i].color || '#c0c8d4') + '">' + escapeHtml(workers[i].name) + '</option>';
   }
   selH.innerHTML = html;
   selA.innerHTML = html;
@@ -2216,7 +2242,6 @@ function renderManageBody() {
     }
     for (var i = 0; i < workers.length; i++) {
       var w = workers[i];
-      var typeName = getWorkerTypeName(w, workTypes) || '未设工种';
       html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f7f8fa">' +
         '<span class="legend-dot" style="background:' + (w.color || '#c0c8d4') + '"></span>' +
         '<span onclick="renameWorker(\'' + w.id + '\')" style="flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;color:var(--text)" title="点击改名">' + escapeHtml(w.name) + '</span>' +
@@ -2539,8 +2564,7 @@ function renderDayList() {
         }
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname">' + escapeHtml(wname) + '</span>' +
-          hoursHtml +
-          advHtml +
+          '<div class="rec-nums">' + hoursHtml + advHtml + '</div>' +
           (showDetail ? '<button class="del-x" onclick="deleteItem(\'' + rec.id + '\',\'' + it.workerId + '\')">×</button>' : '<span style="width:16px"></span>') +
           '</div>';
       }
