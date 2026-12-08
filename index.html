@@ -216,10 +216,6 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   display:flex;justify-content:space-between;padding:8px 10px;margin-top:4px;
   font-size:14px;color:#6b7280;border-radius:8px;
 }
-.sum-bar.red-bg{
-  background:rgba(220,38,38,.08);
-  border-top:none;
-}
 /* 借支合计：绿色系（规则：借支=绿） */
 .sum-bar.green-bg{
   background:rgba(22,163,74,.08);
@@ -227,8 +223,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 }
 .sum-bar.green-bg span,
 .sum-bar.green-bg b{color:#16a34a}
-.sum-bar b{color:#1a1a1a}
-.sum-bar .red b{color:#dc2626}
+.sum-bar b{color:var(--text)}
 
 /* ===== 日历（iPhone 16 适配） ===== */
 #page-calendar{padding:12px}
