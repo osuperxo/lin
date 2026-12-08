@@ -466,7 +466,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
     <span class="ledger-badge" id="main-ledger-name" onclick="openLedgerSwitch()" style="cursor:pointer" title="点击切换账本"></span>
     <div style="display:flex;align-items:center;gap:6px">
       <button class="back" id="view-toggle" onclick="toggleViewMode()" style="font-size:18px">👁</button>
-      <button class="back" id="manage-open-btn" onclick="openManageModal()" style="font-size:18px">⚙</button>
+      <button class="back" id="manage-open-btn" onclick="openManageModal()" style="font-size:18px;display:none">⚙</button>
     </div>
   </div>
 
@@ -1315,9 +1315,9 @@ function updateManageBtnState() {
   var btn = document.getElementById('manage-open-btn');
   if (!btn) return;
   var isRecord = viewMode === 'record' && !isCurrentLedgerArchived();
+  // 查看模式：隐藏设置齿轮；记录模式：显示
+  btn.style.display = isRecord ? '' : 'none';
   btn.disabled = !isRecord;
-  btn.style.opacity = isRecord ? '1' : '0.35';
-  btn.style.cursor = isRecord ? 'pointer' : 'not-allowed';
 }
 
 function toggleViewMode() {
