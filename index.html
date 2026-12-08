@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#2563eb">
-<title>工程账目</title>
+<title>工时本</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
 // 尽早应用主题，避免深色用户闪白
@@ -470,7 +470,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 <!-- ==================== 账本列表页 ==================== -->
 <div id="page-ledgers" class="page active">
   <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 4px 18px">
-    <h1 style="font-size:22px;margin:0;font-weight:700">工程账目</h1>
+    <h1 style="font-size:22px;margin:0;font-weight:700">工时本</h1>
     <div style="display:flex;align-items:center;gap:6px">
       <button class="btn-sm gray" onclick="openSettingsMenu()" style="padding:9px 12px;font-size:14px">⚙ 设置</button>
       <button class="btn-sm blue" onclick="openLedgerModal()">+ 新建账本</button>
@@ -494,7 +494,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   </div>
 
   <!-- 模块1：饼图 + 单列图例 + 查看应结入口 -->
-  <div class="card">
+  <div class="card" id="pie-card">
     <div class="card-title">
       <span>工时分布</span>
       <button class="btn-sm gray" onclick="openSettleModal()" style="font-size:13px;padding:6px 12px">查看应结</button>
@@ -1338,8 +1338,22 @@ function toggleViewMode() {
   var btn = document.getElementById('view-toggle');
   btn.textContent = viewMode === 'record' ? '✏️' : '👁';
   document.getElementById('input-area').style.display = viewMode === 'record' ? 'block' : 'none';
+  // 记录模式隐藏「工时分布」卡片，查看模式显示
+  var pieCard = document.getElementById('pie-card');
+  if (pieCard) pieCard.style.display = (viewMode === 'record') ? 'none' : '';
   updateManageBtnState();
-  renderDayList();
+  window.scrollTo(0, 0);
+  // 布局变化后刷新明细；查看模式下再重绘饼图（记录模式饼图隐藏，不必渲染）
+  requestAnimationFrame(function () {
+    loadWorkersThenRenderAll();
+    if (viewMode !== 'record') {
+      setTimeout(function () {
+        if (pieChart) {
+          try { pieChart.resize(); pieChart.update('none'); } catch (e) {}
+        }
+      }, 60);
+    }
+  });
 }
 
 /* ==================== 页面切换 ==================== */
@@ -1952,6 +1966,9 @@ function renderMain() {
   calMonth = now.getMonth();
 
   document.getElementById('input-area').style.display = (viewMode === 'record' && !archived) ? 'block' : 'none';
+  // 记录模式隐藏「工时分布」卡片
+  var pieCardEl = document.getElementById('pie-card');
+  if (pieCardEl) pieCardEl.style.display = (viewMode === 'record') ? 'none' : '';
   document.getElementById('view-toggle').textContent = viewMode === 'record' ? '✏️' : '👁';
   document.getElementById('view-toggle').style.opacity = archived ? '0.35' : '1';
   updateManageBtnState();
@@ -2431,16 +2448,6 @@ function renderManageBody() {
 
     body.innerHTML = html;
   });
-}
-
-function workTypeOptions(workTypes, currentId) {
-  var html = '';
-  for (var i = 0; i < workTypes.length; i++) {
-    var sel = workTypes[i].id === currentId ? ' selected' : '';
-    html += '<option value="' + workTypes[i].id + '"' + sel + '>' + escapeHtml(workTypes[i].name) + '</option>';
-  }
-  if (html === '') html = '<option value="">（无工种）</option>';
-  return html;
 }
 
 function renameWorker(workerId) {
@@ -3671,13 +3678,13 @@ function exportAllLedgers() {
     if (ledgers.length === 0) { toast('还没有账本可导出'); return; }
     var data = {
       ledgers: ledgers, workers: res[1], dayRecords: res[2], workTypes: res[3],
-      exportedAt: new Date().toISOString(), app: '工程账目', type: 'all'
+      exportedAt: new Date().toISOString(), app: '工时本', type: 'all'
     };
     var json = JSON.stringify(data, null, 2);
     var blob = new Blob([json], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = '工程账目_全部账本_' + todayStr() + '.json';
+    a.download = '工时本_全部账本_' + todayStr() + '.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -4125,7 +4132,7 @@ function initGestureLock() {
   } else {
     gestureState = 'unlock';
     lockEl.classList.remove('hidden');
-    document.getElementById('gesture-title').textContent = '工程账目';
+    document.getElementById('gesture-title').textContent = '工时本';
     document.getElementById('gesture-sub').textContent = '请绘制手势解锁';
     showGestureButtons();
   }
