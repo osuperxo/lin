@@ -190,35 +190,74 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .legend-medal{margin-left:3px;font-size:12px;flex:0 0 auto}
 .legend-hours{color:#f59e0b;font-size:12px;white-space:nowrap;flex:0 0 auto;margin-left:4px}
 
-/* ===== 已开工 / 距过年 斜切双栏 ===== */
+/* ===== 已开工 / 距过年 上下两行 ===== */
 .split-box{
-  position:relative;display:flex;width:120px;height:58px;
-  border-radius:8px;overflow:hidden;background:var(--divider);
+  position:relative;display:flex;flex-direction:column;
+  width:120px;margin-top:8px;gap:6px;
 }
-/* 两半叠放在同一区域，用 clip-path 裁出斜边 */
-.split-half{
-  position:absolute;top:0;bottom:0;
-  display:flex;flex-direction:column;
-  align-items:center;justify-content:center;
+.split-row{
+  display:flex;align-items:center;gap:6px;
+  padding:7px 9px;border-radius:10px;
+  box-shadow:inset 0 0 0 1px var(--border);
 }
-/* 左半：已开工 —— 淡黄背景，右侧斜切（顶边超出中线，底边收缩） */
-.split-half.left{
-  left:0;width:60%;
-  background:rgba(245,158,11,.16);
-  clip-path:polygon(0 0, 91% 0, 75.7% 100%, 0 100%);
-  padding-right:6px;
+/* 第一行：已开工 */
+.split-row.left{
+  background:linear-gradient(135deg, rgba(251,191,36,.28) 0%, rgba(245,158,11,.10) 100%);
 }
-/* 右半：距过年 —— 淡红背景，左侧斜切（与左半严丝合缝互补） */
-.split-half.right{
-  right:0;width:60%;
-  background:rgba(220,38,38,.14);
-  clip-path:polygon(24.3% 0, 100% 0, 100% 100%, 9% 100%);
-  padding-left:6px;
+/* 第二行：距过年 */
+.split-row.right{
+  background:linear-gradient(135deg, rgba(248,113,113,.26) 0%, rgba(220,38,38,.08) 100%);
 }
-.split-half .lbl{font-size:11px;color:var(--text-3);line-height:1.2;white-space:nowrap}
-.split-half .val{font-size:15px;font-weight:700;margin-top:1px;line-height:1.1}
+/* 图标 */
+.split-row .ico{
+  width:16px;height:16px;border-radius:50%;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;
+  font-size:9px;line-height:1;
+  background:rgba(255,255,255,.6);
+  box-shadow:0 1px 2px rgba(0,0,0,.07);
+}
+/* 标签 */
+.split-row .lbl{
+  font-size:10px;line-height:1;white-space:nowrap;
+  font-weight:600;color:var(--text-2);opacity:.85;
+}
+/* 数值靠右 */
+.split-row .val{
+  display:flex;align-items:baseline;gap:1px;margin-left:auto;
+  line-height:1;
+}
+.split-row .val b{
+  font-size:15px;font-weight:800;letter-spacing:-.3px;
+  font-variant-numeric:tabular-nums;
+}
+.split-row .val i{
+  font-style:normal;font-size:9px;font-weight:600;opacity:.75;
+}
 
 .legend-pct{color:#6b7280;font-size:12px;font-weight:500;white-space:nowrap;flex:0 0 auto}
+
+
+/* ===== 工人每日明细：网格列对齐 ===== */
+.wd-grid{
+  display:grid;
+  grid-template-columns:82px 1fr 1fr 1fr;
+  align-items:center;
+  column-gap:4px;
+  padding:9px 0;
+  font-size:13px;
+  border-bottom:1px solid #f7f8fa;
+}
+.wd-grid .c-date{color:#6b7280;white-space:nowrap;font-size:12px}
+.wd-grid .c-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wd-grid.wd-total{
+  border-top:1px dashed #e5e9f0;border-bottom:none;
+  margin-top:4px;font-weight:600;padding:10px 0;
+}
+.wd-grid.wd-settle{
+  border-top:1px solid #e5e9f0;border-bottom:none;
+  margin-top:2px;font-weight:700;font-size:14px;padding:10px 0;
+}
+.wd-c-h{font-size:11px;color:var(--text-3);font-weight:500}
 
 /* ===== 今日明细 ===== */
 #day-list, #dd-day-list{
@@ -516,14 +555,16 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
             <span>总工时</span>
           </div>
         </div>
-        <div class="split-box" style="margin-top:8px">
-          <div class="split-half left">
-            <span class="lbl">⏳ 已开工</span>
-            <span class="val" style="color:#f59e0b" id="work-days-text">0 天</span>
+        <div class="split-box">
+          <div class="split-row left">
+            <span class="ico">⏳</span>
+            <span class="lbl">已开工</span>
+            <span class="val" style="color:#b45309"><b id="work-days-num">0</b><i>天</i></span>
           </div>
-          <div class="split-half right">
-            <span class="lbl">🧧 距过年</span>
-            <span class="val" style="color:#dc2626" id="newyear-countdown-text"></span>
+          <div class="split-row right">
+            <span class="ico">🧧</span>
+            <span class="lbl">距过年</span>
+            <span class="val" style="color:#b91c1c"><b id="newyear-countdown-text">0</b><i>天</i></span>
           </div>
         </div>
       </div>
@@ -2098,11 +2139,7 @@ function updateNewYearCountdown() {
     return;
   }
   var diff = Math.round((target - today) / 86400000);
-  if (diff === 0) {
-    el.textContent = '今天就是春节！';
-  } else {
-    el.textContent = diff + ' 天';
-  }
+  el.textContent = (diff === 0) ? '今' : String(diff);
 }
 
 function loadWorkersThenRenderAll() {
@@ -2257,16 +2294,16 @@ function renderPie(workers, records) {
       if (!firstDate || records[fi].date < firstDate) firstDate = records[fi].date;
     }
   }
-  var daysEl = document.getElementById('work-days-text');
+  var daysEl = document.getElementById('work-days-num');
   if (daysEl) {
     if (!firstDate) {
-      daysEl.textContent = '0 天';
+      daysEl.textContent = '0';
     } else {
       var a = new Date(firstDate + 'T00:00:00');
       var t = new Date(todayStr() + 'T00:00:00');
       var diff = Math.floor((t - a) / 86400000) + 1;
       if (diff < 1) diff = 1;
-      daysEl.textContent = diff + ' 天';
+      daysEl.textContent = String(diff);
     }
   }
 
@@ -2357,28 +2394,35 @@ function openWorkerDetail(workerId) {
       html = '<div class="hint">暂无记录</div>';
     } else {
       var totalH = 0, totalA = 0;
+      // 表头
+      html += '<div class="wd-grid" style="padding:6px 0;border-bottom:1px solid var(--border)">' +
+        '<span class="c-date wd-c-h">日期</span>' +
+        '<span class="c-num wd-c-h">工时</span>' +
+        '<span class="c-num wd-c-h">工资</span>' +
+        '<span class="c-num wd-c-h">借支</span>' +
+        '</div>';
       for (var m = 0; m < days.length; m++) {
         var d = days[m];
         totalH += d.hours;
         totalA += d.advance;
-        html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f7f8fa;font-size:13px">' +
-          '<span style="color:#6b7280">' + d.date + '</span>' +
-          '<span style="text-align:right">' +
-            (d.hours > 0 ? '<span style="color:#f59e0b;margin-right:10px">' + d.hours + '小时</span>' : '') +
-            (d.wage > 0 ? '<span style="color:#2563eb;margin-right:10px">工资' + d.wage + '</span>' : '') +
-            (d.advance > 0 ? '<span style="color:#16a34a">借支' + d.advance + '</span>' : '') +
-          '</span>' +
+        html += '<div class="wd-grid">' +
+          '<span class="c-date">' + d.date + '</span>' +
+          '<span class="c-num" style="color:#f59e0b">' + (d.hours > 0 ? num(d.hours) : '—') + '</span>' +
+          '<span class="c-num" style="color:#2563eb">' + (d.wage > 0 ? num(d.wage) : '—') + '</span>' +
+          '<span class="c-num" style="color:#16a34a">' + (d.advance > 0 ? num(d.advance) : '—') + '</span>' +
           '</div>';
       }
-      html += '<div style="display:flex;justify-content:space-between;padding:10px 0;font-size:13px;font-weight:600;border-top:1px dashed #e5e9f0;margin-top:4px">' +
-        '<span>合计</span>' +
-        '<span><span style="color:#f59e0b;margin-right:10px">' + num(totalH) + '小时</span>' +
-        '<span style="color:#2563eb;margin-right:10px">工资' + num(totalWage) + '</span>' +
-        '<span style="color:#16a34a">借支' + num(totalA) + '</span></span>' +
-        '</div>' +
-        '<div style="display:flex;justify-content:space-between;padding:10px 0;font-size:14px;font-weight:700;border-top:1px solid #e5e9f0;margin-top:2px">' +
-        '<span>应结</span>' +
-        '<span style="color:#dc2626">' + num(totalWage - totalA) + ' 元</span>' +
+      // 合计行
+      html += '<div class="wd-grid wd-total">' +
+        '<span class="c-date" style="color:var(--text-2)">合计</span>' +
+        '<span class="c-num" style="color:#f59e0b">' + num(totalH) + '</span>' +
+        '<span class="c-num" style="color:#2563eb">' + num(totalWage) + '</span>' +
+        '<span class="c-num" style="color:#16a34a">' + num(totalA) + '</span>' +
+        '</div>';
+      // 应结行
+      html += '<div class="wd-grid wd-settle">' +
+        '<span class="c-date" style="color:var(--text)">应结</span>' +
+        '<span class="c-num" style="grid-column:2 / 5;color:#dc2626;font-size:16px">' + num(totalWage - totalA) + ' 元</span>' +
         '</div>';
     }
     document.getElementById('wd-body').innerHTML = html;
