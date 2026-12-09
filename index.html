@@ -1340,12 +1340,17 @@ function updateManageBtnState() {
 
 /* ==================== 截屏分享 ==================== */
 function shareScreenshot() {
+  // 仅允许在账本主界面截图
+  var mainPage = document.getElementById('page-main');
+  if (!mainPage || !mainPage.classList.contains('active')) {
+    toast('请在账本主界面使用截图');
+    return;
+  }
   if (typeof html2canvas === 'undefined') {
     toast('截图组件未加载，请检查网络后重试');
     return;
   }
-  var target = document.getElementById('page-main');
-  if (!target) { toast('页面未就绪'); return; }
+  var target = mainPage;
 
   // 截图期间隐藏按钮本身，避免出现在图里
   var shareBtn = document.getElementById('share-btn');
