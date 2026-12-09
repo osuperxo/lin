@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#2563eb">
 <title>工时本</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script>
 // 尽早应用主题，避免深色用户闪白
 (function(){
@@ -488,6 +489,13 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
     <button class="back" onclick="go('ledgers')">‹ 账本</button>
     <span class="ledger-badge" id="main-ledger-name" onclick="openLedgerSwitch()" style="cursor:pointer" title="点击切换账本"></span>
     <div style="display:flex;align-items:center;gap:6px">
+      <button class="back" id="share-btn" onclick="shareScreenshot()" title="截屏分享" style="display:flex;align-items:center;justify-content:center">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 15V3"/>
+          <path d="M8.5 6.5L12 3l3.5 3.5"/>
+          <path d="M6 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1"/>
+        </svg>
+      </button>
       <button class="back" id="view-toggle" onclick="toggleViewMode()" style="font-size:18px">👁</button>
       <button class="back" id="manage-open-btn" onclick="openManageModal()" style="font-size:18px;display:none">⚙</button>
     </div>
@@ -1327,6 +1335,94 @@ function updateManageBtnState() {
   // 查看模式：隐藏设置齿轮；记录模式：显示
   btn.style.display = isRecord ? '' : 'none';
   btn.disabled = !isRecord;
+}
+
+
+/* ==================== 截屏分享 ==================== */
+function shareScreenshot() {
+  if (typeof html2canvas === 'undefined') {
+    toast('截图组件未加载，请检查网络后重试');
+    return;
+  }
+  var target = document.getElementById('page-main');
+  if (!target) { toast('页面未就绪'); return; }
+
+  // 截图期间隐藏按钮本身，避免出现在图里
+  var shareBtn = document.getElementById('share-btn');
+  var viewBtn = document.getElementById('view-toggle');
+  var manageBtn = document.getElementById('manage-open-btn');
+  var hidden = [];
+  [shareBtn, viewBtn, manageBtn].forEach(function (b) {
+    if (b && b.style.visibility !== 'hidden') {
+      hidden.push({ el: b, prev: b.style.visibility });
+      b.style.visibility = 'hidden';
+    }
+  });
+
+  // 把饼图 canvas 转成图片覆盖，避免 html2canvas 截 canvas 时空白
+  var pieCanvas = document.getElementById('pie-canvas');
+  var pieOverlay = null;
+  if (pieCanvas && pieCanvas.width > 0 && pieCanvas.height > 0) {
+    try {
+      var dataUrl = pieCanvas.toDataURL('image/png');
+      pieOverlay = document.createElement('img');
+      pieOverlay.src = dataUrl;
+      pieOverlay.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:3;pointer-events:none';
+      pieCanvas.parentNode.appendChild(pieOverlay);
+    } catch (e) { pieOverlay = null; }
+  }
+
+  toast('正在生成截图…');
+
+  function cleanup() {
+    hidden.forEach(function (h) { h.el.style.visibility = h.prev || ''; });
+    if (pieOverlay && pieOverlay.parentNode) pieOverlay.parentNode.removeChild(pieOverlay);
+  }
+
+  html2canvas(target, {
+    backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#f2f4f7',
+    scale: Math.min(window.devicePixelRatio || 2, 3),
+    useCORS: true,
+    allowTaint: true,
+    logging: false,
+    windowWidth: document.documentElement.clientWidth,
+    scrollX: 0,
+    scrollY: -window.scrollY
+  }).then(function (canvas) {
+    cleanup();
+
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast('截图失败'); return; }
+      var fileName = '工时本_' + todayStr() + '.png';
+      var file = null;
+      try { file = new File([blob], fileName, { type: 'image/png' }); } catch (e) {}
+
+      // 优先使用系统分享（iOS 支持分享到微信等）
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: '工时本' }).catch(function () {
+          // 用户取消或失败时，降级为下载
+          downloadBlob(blob, fileName);
+        });
+      } else {
+        downloadBlob(blob, fileName);
+      }
+    }, 'image/png');
+  }).catch(function (err) {
+    cleanup();
+    toast('截图失败：' + (err && err.message ? err.message : '未知错误'));
+  });
+}
+
+function downloadBlob(blob, fileName) {
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  toast('截图已保存');
 }
 
 function toggleViewMode() {
