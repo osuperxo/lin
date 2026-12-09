@@ -1387,6 +1387,10 @@ function shareScreenshot() {
     toast('请在账本主界面使用截图');
     return;
   }
+  if (viewMode === 'record') {
+    toast('记录模式下不支持截图，请切换到查看模式');
+    return;
+  }
   if (typeof html2canvas === 'undefined') {
     toast('截图组件未加载，请检查网络后重试');
     return;
@@ -1483,6 +1487,9 @@ function toggleViewMode() {
   // 记录模式隐藏「工时分布」卡片，查看模式显示
   var pieCard = document.getElementById('pie-card');
   if (pieCard) pieCard.style.display = (viewMode === 'record') ? 'none' : '';
+  // 记录模式不提供截图功能
+  var shareBtnEl = document.getElementById('share-btn');
+  if (shareBtnEl) shareBtnEl.style.display = (viewMode === 'record') ? 'none' : 'flex';
   updateManageBtnState();
   window.scrollTo(0, 0);
   // 布局变化后刷新明细；查看模式下再重绘饼图（记录模式饼图隐藏，不必渲染）
@@ -2111,6 +2118,9 @@ function renderMain() {
   // 记录模式隐藏「工时分布」卡片
   var pieCardEl = document.getElementById('pie-card');
   if (pieCardEl) pieCardEl.style.display = (viewMode === 'record') ? 'none' : '';
+  // 记录模式不提供截图功能
+  var shareBtnMain = document.getElementById('share-btn');
+  if (shareBtnMain) shareBtnMain.style.display = (viewMode === 'record') ? 'none' : 'flex';
   document.getElementById('view-toggle').textContent = viewMode === 'record' ? '✏️' : '👁';
   document.getElementById('view-toggle').style.opacity = archived ? '0.35' : '1';
   updateManageBtnState();
