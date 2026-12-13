@@ -2480,7 +2480,7 @@ function applyRadarView() {
   img.style.imageRendering = radarView.scale > 1.5 ? 'pixelated' : 'auto';
 }
 
-// 限制平移范围，防止图片拖出视口
+// 限制平移范围：允许拖到图片边缘与视口边缘对齐
 function clampRadarPan() {
   var vp = document.getElementById('radar-viewport');
   if (!vp) return;
@@ -2490,10 +2490,17 @@ function clampRadarPan() {
   var base = Math.min(vw / W, vh / H);
   var sc = base * radarView.scale;
   var dw = W * sc, dh = H * sc;
-  // 最大允许偏移
-  var maxX = Math.max(0, (dw - vw) / 2);
-  var maxY = Math.max(0, (dh - vh) / 2);
-  if (radarView.scale <= 1) { maxX = 0; maxY = 0; }
+
+  // 居中位置下，图片相对视口超出的部分
+  var overX = Math.max(0, (dw - vw) / 2);
+  var overY = Math.max(0, (dh - vh) / 2);
+  // 允许拖动范围 = 超出部分
+  var maxX = overX;
+  var maxY = overY;
+
+  // 未放大时不允许拖动（整图已铺满）
+  if (radarView.scale <= 1.01) { maxX = 0; maxY = 0; }
+
   radarView.tx = Math.max(-maxX, Math.min(maxX, radarView.tx));
   radarView.ty = Math.max(-maxY, Math.min(maxY, radarView.ty));
 }
@@ -2561,15 +2568,15 @@ function bindRadarGestures() {
         applyRadarView();
       }
     } else if (e.touches.length === 1 && panning) {
-      if (radarView.scale > 1) {
-        e.preventDefault();
-        var dx = e.touches[0].clientX - startX;
-        var dy = e.touches[0].clientY - startY;
-        radarView.tx = startTx + dx;
-        radarView.ty = startTy + dy;
-        clampRadarPan();
-        applyRadarView();
+      var dx = e.touches[0].clientX - startX;
+      var dy = e.touches[0].clientY - startY;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+        e.preventDefault();   // 阻止页面滚动
       }
+      radarView.tx = startTx + dx;
+      radarView.ty = startTy + dy;
+      clampRadarPan();
+      applyRadarView();
     }
   }, { passive: false });
 
@@ -2586,13 +2593,14 @@ function bindRadarGestures() {
         applyRadarView();
       }
     } else if (e.touches.length === 1) {
-      // 双指变单指，继续拖动
+      // 双指变单指：重记起点与当前偏移，避免跳变
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       startTx = radarView.tx;
       startTy = radarView.ty;
       panning = true;
       startDist = 0;
+      pinchCenter = null;
     }
   }, { passive: false });
 
