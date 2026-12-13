@@ -780,10 +780,31 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 
 <!-- ==================== 7天天气预报 ==================== -->
 
+
+<!-- ==================== 雷达回波 ==================== -->
+<div class="modal-bg" id="radar-modal">
+  <div class="modal" style="max-width:400px">
+    <h3 style="display:flex;align-items:center;justify-content:space-between">
+      <span>雷达回波</span>
+      <span id="radar-loc" style="font-size:11px;color:var(--text-3);font-weight:400"></span>
+    </h3>
+    <div style="font-size:11px;color:var(--text-3);margin:-4px 0 8px;line-height:1.4">
+      近实时回波动画：覆盖过去约 2-3 小时，可拖动底部时间轴查看各时段。
+    </div>
+    <div id="radar-frame" style="position:relative;width:100%;height:60vh;max-height:420px;border-radius:10px;overflow:hidden;background:var(--gray-bg);margin-bottom:12px">
+      <div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px">正在定位…</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-sm gray" onclick="closeRadarModal()">关闭</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-bg" id="weather-modal">
   <div class="modal" style="max-width:360px">
-    <h3 style="display:flex;align-items:center;justify-content:space-between">
+    <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px">
       <span>未来 7 天天气</span>
+      <button class="btn-sm gray" onclick="openRadar()" style="padding:5px 10px;font-size:12px;flex:0 0 auto">📡 雷达回波</button>
     </h3>
     <div id="weather-forecast" style="margin-bottom:12px">
       <div class="hint" style="padding:20px 0;text-align:center">加载中…</div>
@@ -2269,6 +2290,60 @@ var _weatherLastFetch = 0;
 
 /* ==================== 7天天气预报弹窗 ==================== */
 var _forecastCache = null;   // {at, data}
+
+
+/* ==================== 雷达回波 ==================== */
+function openRadar() {
+  var modal = document.getElementById('radar-modal');
+  if (!modal) return;
+  // 先关闭"未来7天天气"弹窗，避免叠加
+  var wm = document.getElementById('weather-modal');
+  if (wm) wm.classList.remove('show');
+  modal.classList.add('show');
+
+  var frame = document.getElementById('radar-frame');
+  var locEl = document.getElementById('radar-loc');
+  frame.innerHTML = '<div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px">正在定位…</div>';
+  if (locEl) locEl.textContent = '';
+
+  getWeatherCoords(function (lat, lon) {
+    // 定位成功：显示经纬度
+    if (locEl) {
+      locEl.textContent = lat.toFixed(2) + ', ' + lon.toFixed(2);
+    }
+    // Windy 雷达嵌入页
+    var url = 'https://embed.windy.com/embed2.html' +
+      '?lat=' + lat.toFixed(4) +
+      '&lon=' + lon.toFixed(4) +
+      '&zoom=7' +
+      '&overlay=radar' +
+      '&level=surface' +
+      '&menu=' +
+      '&message=' +
+      '&marker=true' +
+      '&calendar=' +
+      '&pressure=' +
+      '&type=map' +
+      '&location=coordinates' +
+      '&detail=' +
+      '&metricWind=default' +
+      '&metricTemp=default' +
+      '&radarRange=-1';
+
+    frame.innerHTML = '<iframe src="' + url + '" ' +
+      'style="width:100%;height:100%;border:0;display:block" ' +
+      'frameborder="0" allowfullscreen></iframe>';
+  });
+}
+
+function closeRadarModal() {
+  var modal = document.getElementById('radar-modal');
+  if (!modal) return;
+  modal.classList.remove('show');
+  // 关闭时清空 iframe，停止加载与省电
+  var frame = document.getElementById('radar-frame');
+  if (frame) frame.innerHTML = '';
+}
 
 function openWeatherModal() {
   var modal = document.getElementById('weather-modal');
