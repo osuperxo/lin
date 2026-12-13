@@ -809,6 +809,14 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
     <div id="weather-forecast" style="margin-bottom:12px">
       <div class="hint" style="padding:20px 0;text-align:center">加载中…</div>
     </div>
+    <!-- 分钟级降水图 -->
+    <div style="border-top:1px solid var(--divider);padding-top:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+        <span style="font-size:13px;font-weight:600;color:var(--text-2)">分钟降水</span>
+        <span id="minutely-summary" style="font-size:11px;color:var(--text-3)"></span>
+      </div>
+      <canvas id="minutely-canvas" style="width:100%;height:90px;display:block"></canvas>
+    </div>
     <div class="modal-actions">
       <button class="btn-sm gray" onclick="closeWeatherModal()">关闭</button>
     </div>
@@ -2345,14 +2353,21 @@ function loadRadarCN() {
   radarIdx = radarFrames.length - 1;
   renderRadarUI();
   loadRadarFrame(radarIdx);
+  preloadRadarFrames();   // 后台预加载其余帧
 }
+
+// 手势缩放/平移状态
+var radarView = { scale: 1, minScale: 1, maxScale: 6, tx: 0, ty: 0 };
 
 function renderRadarUI() {
   var frame = document.getElementById('radar-frame');
   frame.innerHTML =
-    '<img id="radar-img" alt="雷达回波" style="width:100%;height:100%;object-fit:contain;display:block;background:#fff">' +
+    '<div id="radar-viewport" style="position:absolute;inset:0;overflow:hidden;background:#fff">' +
+      '<img id="radar-img" alt="雷达回波" style="position:absolute;display:block;will-change:transform;transform:translateZ(0)">' +
+    '</div>' +
     '<div id="radar-loading" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;' +
       'font-size:13px;color:var(--text-3);background:var(--gray-bg)">加载中…</div>';
+  applyRadarView();
 
   var wrap = document.getElementById('radar-controls');
   if (!wrap) {
@@ -2362,12 +2377,15 @@ function renderRadarUI() {
     frame.parentNode.insertBefore(wrap, frame.nextSibling);
   }
   wrap.innerHTML =
-    '<button class="btn-sm gray" id="radar-prev" onclick="radarStep(-1)" style="padding:6px 10px">◀</button>' +
-    '<button class="btn-sm blue" id="radar-play" onclick="radarTogglePlay()" style="padding:6px 12px">▶ 播放</button>' +
-    '<button class="btn-sm gray" id="radar-next" onclick="radarStep(1)" style="padding:6px 10px">▶</button>' +
+    '<button class="btn-sm gray" id="radar-prev" onclick="radarStep(-1)" style="padding:6px 8px">◀</button>' +
+    '<button class="btn-sm blue" id="radar-play" onclick="radarTogglePlay()" style="padding:6px 10px">▶</button>' +
+    '<button class="btn-sm gray" id="radar-next" onclick="radarStep(1)" style="padding:6px 8px">▶</button>' +
+    '<button class="btn-sm gray" id="radar-reset" onclick="resetRadarZoom()" style="padding:6px 8px" title="重置缩放">⤢</button>' +
     '<input type="range" id="radar-slider" min="0" max="' + (radarFrames.length - 1) + '" value="' + radarIdx + '" ' +
       'oninput="radarSeek(this.value)" style="flex:1;min-width:0">' +
     '<span id="radar-time" style="font-size:11px;color:var(--text-2);white-space:nowrap;flex:0 0 auto"></span>';
+
+  bindRadarGestures();
 }
 
 function radarSeek(i) {
@@ -2391,21 +2409,206 @@ function radarTogglePlay() {
     if (btn) { btn.textContent = '▶ 播放'; btn.className = 'btn-sm blue'; }
     return;
   }
-  if (btn) { btn.textContent = '⏸ 暂停'; btn.className = 'btn-sm gray'; }
-  radarIdx = 0;
-  loadRadarFrame(0);
-  radarPlayTimer = setInterval(function () {
-    radarIdx++;
-    if (radarIdx >= radarFrames.length) {
-      clearInterval(radarPlayTimer);
-      radarPlayTimer = null;
-      if (btn) { btn.textContent = '▶ 播放'; btn.className = 'btn-sm blue'; }
-      return;
+
+  // 统计缓存情况，决定是否需要等待
+  var total = radarFrames.length;
+  var cached = radarFrames.filter(function (f) { return f && radarImgCache[f.url]; }).length;
+
+  function startPlay() {
+    if (btn) { btn.textContent = '⏸ 暂停'; btn.className = 'btn-sm gray'; }
+    radarIdx = 0;
+    loadRadarFrame(0);
+    radarPlayTimer = setInterval(function () {
+      radarIdx++;
+      if (radarIdx >= radarFrames.length) {
+        clearInterval(radarPlayTimer);
+        radarPlayTimer = null;
+        if (btn) { btn.textContent = '▶ 播放'; btn.className = 'btn-sm blue'; }
+        return;
+      }
+      var sl = document.getElementById('radar-slider');
+      if (sl) sl.value = radarIdx;
+      loadRadarFrame(radarIdx);
+    }, 450);
+  }
+
+  // 全部已缓存：直接播放（零闪烁）
+  if (cached >= total) {
+    startPlay();
+    return;
+  }
+
+  // 还有未缓存：先等待预加载完成再播放，避免播放中白闪
+  if (btn) { btn.textContent = '加载中…'; btn.className = 'btn-sm gray'; }
+  preloadRadarFrames();
+
+  var waited = 0;
+  var waitTimer = setInterval(function () {
+    waited += 150;
+    var done = radarFrames.filter(function (f) { return f && radarImgCache[f.url]; }).length
+             + radarFrames.filter(function (f) { return f && f.failed; }).length;
+    if (done >= total || waited >= 3000) {
+      clearInterval(waitTimer);
+      startPlay();
     }
-    var sl = document.getElementById('radar-slider');
-    if (sl) sl.value = radarIdx;
-    loadRadarFrame(radarIdx);
-  }, 400);
+  }, 150);
+}
+
+// 应用缩放/平移变换（GPU 合成，无重排）
+function applyRadarView() {
+  var vp = document.getElementById('radar-viewport');
+  var img = document.getElementById('radar-img');
+  if (!vp || !img) return;
+
+  var W = 825, H = 739;
+  var vw = vp.clientWidth || 360;
+  var vh = vp.clientHeight || 300;
+
+  // 基准缩放：整图刚好铺满（contain）
+  var base = Math.min(vw / W, vh / H);
+  // 基准居中偏移
+  var baseX = (vw - W * base) / 2;
+  var baseY = (vh - H * base) / 2;
+
+  var sc = base * radarView.scale;
+  img.style.width = (W * sc) + 'px';
+  img.style.height = (H * sc) + 'px';
+  img.style.left = '0';
+  img.style.top = '0';
+  img.style.transform =
+    'translate3d(' + (baseX + radarView.tx) + 'px,' + (baseY + radarView.ty) + 'px,0)';
+  img.style.imageRendering = radarView.scale > 1.5 ? 'pixelated' : 'auto';
+}
+
+// 限制平移范围，防止图片拖出视口
+function clampRadarPan() {
+  var vp = document.getElementById('radar-viewport');
+  if (!vp) return;
+  var W = 825, H = 739;
+  var vw = vp.clientWidth || 360;
+  var vh = vp.clientHeight || 300;
+  var base = Math.min(vw / W, vh / H);
+  var sc = base * radarView.scale;
+  var dw = W * sc, dh = H * sc;
+  // 最大允许偏移
+  var maxX = Math.max(0, (dw - vw) / 2);
+  var maxY = Math.max(0, (dh - vh) / 2);
+  if (radarView.scale <= 1) { maxX = 0; maxY = 0; }
+  radarView.tx = Math.max(-maxX, Math.min(maxX, radarView.tx));
+  radarView.ty = Math.max(-maxY, Math.min(maxY, radarView.ty));
+}
+
+// 双指缩放 + 单指拖动
+function bindRadarGestures() {
+  var vp = document.getElementById('radar-viewport');
+  if (!vp) return;
+
+  var startDist = 0;
+  var startScale = 1;
+  var startTx = 0, startTy = 0;
+  var startX = 0, startY = 0;
+  var panning = false;
+  var pinchCenter = null;
+
+  function dist(t1, t2) {
+    var dx = t1.clientX - t2.clientX;
+    var dy = t1.clientY - t2.clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function mid(t1, t2) {
+    return { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 };
+  }
+
+  vp.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 2) {
+      // 双指开始缩放
+      e.preventDefault();
+      pinchCenter = mid(e.touches[0], e.touches[1]);
+      startDist = dist(e.touches[0], e.touches[1]);
+      startScale = radarView.scale;
+      startTx = radarView.tx;
+      startTy = radarView.ty;
+      panning = false;
+    } else if (e.touches.length === 1) {
+      // 单指拖动
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTx = radarView.tx;
+      startTy = radarView.ty;
+      panning = true;
+    }
+  }, { passive: false });
+
+  vp.addEventListener('touchmove', function (e) {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      var d = dist(e.touches[0], e.touches[1]);
+      if (startDist > 0) {
+        var ratio = d / startDist;
+        var newScale = Math.max(radarView.minScale, Math.min(radarView.maxScale, startScale * ratio));
+        // 以双指中心为锚点缩放
+        var vpRect = vp.getBoundingClientRect();
+        var cx = (pinchCenter ? pinchCenter.x : vpRect.width / 2) - vpRect.left;
+        var cy = (pinchCenter ? pinchCenter.y : vpRect.height / 2) - vpRect.top;
+        var scaleDelta = newScale / startScale;
+        // 锚点保持不动
+        var baseX = radarView.tx * scaleDelta + cx * (1 - scaleDelta);
+        var baseY = radarView.ty * scaleDelta + cy * (1 - scaleDelta);
+        radarView.tx = baseX;
+        radarView.ty = baseY;
+        radarView.scale = newScale;
+        clampRadarPan();
+        applyRadarView();
+      }
+    } else if (e.touches.length === 1 && panning) {
+      if (radarView.scale > 1) {
+        e.preventDefault();
+        var dx = e.touches[0].clientX - startX;
+        var dy = e.touches[0].clientY - startY;
+        radarView.tx = startTx + dx;
+        radarView.ty = startTy + dy;
+        clampRadarPan();
+        applyRadarView();
+      }
+    }
+  }, { passive: false });
+
+  vp.addEventListener('touchend', function (e) {
+    if (e.touches.length === 0) {
+      panning = false;
+      pinchCenter = null;
+      startDist = 0;
+      // 缩放过小时回弹到 1
+      if (radarView.scale < 1.05) {
+        radarView.scale = 1;
+        radarView.tx = 0;
+        radarView.ty = 0;
+        applyRadarView();
+      }
+    } else if (e.touches.length === 1) {
+      // 双指变单指，继续拖动
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTx = radarView.tx;
+      startTy = radarView.ty;
+      panning = true;
+      startDist = 0;
+    }
+  }, { passive: false });
+
+  vp.addEventListener('touchcancel', function () {
+    panning = false;
+    pinchCenter = null;
+    startDist = 0;
+  });
+}
+
+// 重置缩放
+function resetRadarZoom() {
+  radarView.scale = 1;
+  radarView.tx = 0;
+  radarView.ty = 0;
+  applyRadarView();
 }
 
 function loadRadarFrame(i) {
@@ -2424,26 +2627,51 @@ function loadRadarFrame(i) {
       String(bj.getUTCMinutes()).padStart(2, '0');
   }
 
-  if (loading) loading.style.display = 'flex';
+  function show(url) {
+    // 双保险：直接换 src（已缓存的图片浏览器瞬间渲染，不会白闪）
+    img.src = url;
+    if (loading) loading.style.display = 'none';
+    // 只在尺寸未定或视图切换时重算，避免每帧重排造成闪烁
+    if (!img._laidOut) {
+      applyRadarView();
+      img._laidOut = true;
+    }
+  }
+
+  // 已缓存：立即显示，无遮罩
+  if (radarImgCache[f.url]) {
+    show(f.url);
+    return;
+  }
+
+  // 未缓存：先尝试加载，但只在首帧显示遮罩
+  var wasEmpty = !img.getAttribute('src');
+  if (wasEmpty && loading) loading.style.display = 'flex';
 
   var probe = new Image();
   probe.onload = function () {
-    img.src = f.url;
-    if (loading) loading.style.display = 'none';
+    radarImgCache[f.url] = probe;
+    show(f.url);
   };
   probe.onerror = function () {
-    // 该时次未发布，自动往前退一帧
+    f.failed = true;
     if (i > 0) {
       radarIdx = i - 1;
       var sl = document.getElementById('radar-slider');
       if (sl) sl.value = radarIdx;
       loadRadarFrame(radarIdx);
-    } else if (loading) {
+    } else if (loading && wasEmpty) {
       loading.textContent = '暂无雷达数据';
     }
   };
   probe.src = f.url;
 }
+
+// 视口尺寸变化时重算
+window.addEventListener('resize', function () {
+  var m = document.getElementById('radar-modal');
+  if (m && m.classList.contains('show')) applyRadarView();
+});
 
 function closeRadarModal() {
   var modal = document.getElementById('radar-modal');
@@ -2454,6 +2682,152 @@ function closeRadarModal() {
   if (frame) frame.innerHTML = '';
   var ctrl = document.getElementById('radar-controls');
   if (ctrl) ctrl.remove();
+  radarImgCache = {};
+}
+
+
+/* ==================== 分钟级降水图 ==================== */
+var _minutelyCache = null;
+
+function loadMinutelyRain() {
+  var canvas = document.getElementById('minutely-canvas');
+  if (!canvas) return;
+
+  var drawCached = function () {
+    if (_minutelyCache && (Date.now() - _minutelyCache.at) < 10 * 60 * 1000) {
+      drawMinutelyChart(_minutelyCache.data);
+      return true;
+    }
+    return false;
+  };
+  if (drawCached()) return;
+
+  getWeatherCoords(function (lat, lon) {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat +
+              '&longitude=' + lon +
+              '&minutely_15=precipitation,precipitation_probability' +
+              '&timezone=auto&forecast_days=1&forecast_minutely_15=16';
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.minutely_15) return;
+      _minutelyCache = { at: Date.now(), data: d };
+      drawMinutelyChart(d);
+    }).catch(function () {});
+  });
+}
+
+function drawMinutelyChart(d) {
+  var canvas = document.getElementById('minutely-canvas');
+  if (!canvas || !d || !d.minutely_15) return;
+
+  var times = d.minutely_15.time || [];
+  var precs = d.minutely_15.precipitation || [];
+  var probs = d.minutely_15.precipitation_probability || [];
+
+  if (times.length === 0) return;
+
+  // 高 DPI 适配
+  var dpr = window.devicePixelRatio || 1;
+  var cssW = canvas.clientWidth || 300;
+  var cssH = 90;
+  canvas.width = cssW * dpr;
+  canvas.height = cssH * dpr;
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+
+  // 主题色
+  var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  var axisColor = isDark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)';
+  var textColor = isDark ? '#8b93a1' : '#9ca3af';
+
+  var padL = 22, padR = 6, padT = 8, padB = 14;
+  var plotW = cssW - padL - padR;
+  var plotH = cssH - padT - padB;
+
+  // 数据范围
+  var maxP = Math.max.apply(null, precs.concat([0.1]));
+  maxP = Math.ceil(maxP * 10) / 10;
+
+  var n = times.length;
+  function xAt(i) { return padL + (n <= 1 ? plotW / 2 : (i / (n - 1)) * plotW); }
+  function yAt(v) { return padT + plotH - (v / maxP) * plotH; }
+
+  // 网格线
+  ctx.strokeStyle = axisColor;
+  ctx.lineWidth = 1;
+  for (var g = 1; g <= 2; g++) {
+    var gy = padT + plotH - (plotH * g / 3);
+    ctx.beginPath();
+    ctx.moveTo(padL, gy);
+    ctx.lineTo(cssW - padR, gy);
+    ctx.stroke();
+  }
+
+  // 降水概率区域（浅蓝背景）
+  if (probs.length === n) {
+    ctx.beginPath();
+    ctx.moveTo(xAt(0), padT + plotH);
+    for (var i2 = 0; i2 < n; i2++) {
+      var pv = Math.max(0, Math.min(100, probs[i2] || 0));
+      ctx.lineTo(xAt(i2), padT + plotH - (pv / 100) * plotH);
+    }
+    ctx.lineTo(xAt(n - 1), padT + plotH);
+    ctx.closePath();
+    ctx.fillStyle = isDark ? 'rgba(56,189,248,.13)' : 'rgba(56,189,248,.16)';
+    ctx.fill();
+  }
+
+  // 降水柱状图
+  var barW = Math.max(2, Math.min(6, plotW / n - 2));
+  for (var i3 = 0; i3 < n; i3++) {
+    var v = precs[i3] || 0;
+    if (v <= 0) continue;
+    var bx = xAt(i3) - barW / 2;
+    var by = yAt(v);
+    var bh = padT + plotH - by;
+    var grad = ctx.createLinearGradient(0, by, 0, padT + plotH);
+    grad.addColorStop(0, '#3b82f6');
+    grad.addColorStop(1, '#93c5fd');
+    ctx.fillStyle = grad;
+    ctx.fillRect(bx, by, barW, bh);
+  }
+
+  // 坐标轴说明
+  ctx.fillStyle = textColor;
+  ctx.font = '9px -apple-system,system-ui,sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(maxP.toFixed(1), padL - 3, padT + 4);
+  ctx.fillText('0', padL - 3, padT + plotH + 2);
+
+  // 时间刻度：显示起点、中间、终点
+  ctx.textAlign = 'center';
+  var shown = {};
+  function drawTick(idx, align) {
+    if (idx < 0 || idx >= n || shown[idx]) return;
+    shown[idx] = true;
+    var hm = (times[idx] || '').slice(11, 16);
+    var x = Math.min(cssW - padR - 12, Math.max(padL + 12, xAt(idx)));
+    ctx.textAlign = align || 'center';
+    ctx.fillText(hm, x, cssH - 3);
+  }
+  // 每等分约 n/4 个刻度，共 4~5 个标签
+  var step = Math.max(1, Math.round((n - 1) / 4));
+  for (var i4 = 0; i4 < n; i4 += step) drawTick(i4);
+  drawTick(n - 1);   // 确保最后时刻显示
+
+  // 汇总说明
+  var sumEl = document.getElementById('minutely-summary');
+  if (sumEl) {
+    var totalP = precs.reduce(function (a, b) { return a + (b || 0); }, 0);
+    var maxProb = probs.length ? Math.max.apply(null, probs) : 0;
+    if (totalP < 0.05) {
+      sumEl.textContent = '未来4小时无明显降水';
+      sumEl.style.color = 'var(--text-3)';
+    } else {
+      sumEl.textContent = '累计 ' + totalP.toFixed(1) + 'mm · 概率 ' + Math.round(maxProb) + '%';
+      sumEl.style.color = '#2563eb';
+    }
+  }
 }
 
 function openWeatherModal() {
@@ -2463,6 +2837,9 @@ function openWeatherModal() {
 
   var box = document.getElementById('weather-forecast');
   box.innerHTML = '<div class="hint" style="padding:20px 0;text-align:center">加载中…</div>';
+
+  // 同时加载分钟降水图
+  loadMinutelyRain();
 
   // 10 分钟内用缓存
   if (_forecastCache && (Date.now() - _forecastCache.at) < 10 * 60 * 1000) {
