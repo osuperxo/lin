@@ -952,6 +952,13 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
     <h3>修改时薪</h3>
     <div class="row"><input type="text" id="edit-worker-name" disabled style="background:#f0f2f5;color:#6b7280"></div>
     <div class="row"><input type="text" id="edit-worker-rate" placeholder="新时薪（元/小时）" inputmode="decimal" pattern="[0-9]*\.?[0-9]*"></div>
+    <div class="row" style="display:flex;align-items:center;gap:8px;margin-top:4px">
+      <input type="checkbox" id="edit-rate-retro" style="width:18px;height:18px;flex:0 0 auto;accent-color:#dc2626">
+      <label for="edit-rate-retro" style="font-size:13px;color:var(--text-2);line-height:1.35;cursor:pointer">
+        同时覆盖历史记录<br>
+        <span style="font-size:11px;color:var(--text-3)">勾选后，该工人所有历史工资按新时薪重算</span>
+      </label>
+    </div>
     <div class="modal-actions">
       <button class="btn-sm gray" onclick="closeEditRateModal()">取消</button>
       <button class="btn-sm blue" onclick="saveWorkerRate()">保存</button>
@@ -3292,6 +3299,9 @@ function openEditRateModal(workerId) {
     editingWorkerId = workerId;
     document.getElementById('edit-worker-name').value = worker.name;
     document.getElementById('edit-worker-rate').value = worker.hourlyRate;
+    // 每次打开默认不勾选「覆盖历史」，避免误操作
+    var retroBox = document.getElementById('edit-rate-retro');
+    if (retroBox) retroBox.checked = false;
     document.getElementById('edit-rate-modal').classList.add('show');
     setTimeout(function () { document.getElementById('edit-worker-rate').focus(); }, 100);
   });
@@ -3327,15 +3337,45 @@ function saveWorkerRate() {
 
     var workerName = worker.name;
     var oldRate = num(worker.hourlyRate);
+    var retro = document.getElementById('edit-rate-retro');
+    var doRetro = !!(retro && retro.checked);
 
-    // 只改工人时薪，不动任何历史记录的工资
+    // 二次确认：覆盖历史属于不可逆操作
+    if (doRetro) {
+      var ok = confirm('确定要把「' + workerName + '」的所有历史工资\n按新时薪 ' + num(newRate) + ' 元/小时重算吗？\n\n此操作会改写已记账的数据，无法撤销。');
+      if (!ok) return;
+    }
+
     worker.hourlyRate = num(newRate);
+
     idbPut('workers', worker).then(function () {
+      if (!doRetro) return null;
+      // 覆盖历史：把所有历史记录的工资按新时薪重算
+      return idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (records) {
+        var tasks = [];
+        for (var j = 0; j < records.length; j++) {
+          var rec = records[j];
+          var items = rec.items || [];
+          var changed = false;
+          for (var k = 0; k < items.length; k++) {
+            if (items[k].workerId === editingWorkerId) {
+              items[k].rateUsed = num(newRate);
+              items[k].wage = num(num(items[k].hours) * num(newRate));
+              changed = true;
+            }
+          }
+          if (changed) tasks.push(idbPut('dayRecords', rec));
+        }
+        return Promise.all(tasks);
+      });
+    }).then(function () {
       closeEditRateModal();
       loadWorkersThenRenderAll();
       renderManageBody();
       if (oldRate === num(newRate)) {
         toast('时薪未变化');
+      } else if (doRetro) {
+        toast('已更新「' + workerName + '」时薪为 ' + num(newRate) + ' 元/小时，历史工资已重算');
       } else {
         toast('已更新「' + workerName + '」时薪为 ' + num(newRate) + ' 元/小时（历史工资保持不变）');
       }
@@ -4569,7 +4609,7 @@ function renderCalDetail() {
     // 只有进度款、没有工人记录
     if (!rec.items || rec.items.length === 0) {
       body.innerHTML = '<div class="hint" style="grid-column:1 / -1;text-align:center">当天没有工时记录</div>' +
-        renderCalIncome(rec, showDetail) + renderCalHoursTotal(rec);
+        renderCalHoursTotal(rec) + renderCalIncome(rec, showDetail);
       return;
     }
 
@@ -4619,12 +4659,13 @@ function renderCalDetail() {
           '</div>';
       }
 
+      // 顺序：工时合计 → 借支合计 → 进度款收入（仅记录模式显示后两项）
       body.innerHTML = html +
-        renderCalIncome(rec, showDetail) +
         renderCalHoursTotal(rec) +
-        (advSum > 0
+        (showDetail && advSum > 0
           ? '<div class="sum-bar green-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>'
-          : '');
+          : '') +
+        renderCalIncome(rec, showDetail);
     });
   });
 }
@@ -4652,14 +4693,14 @@ function calDeleteItem(recId, workerId) {
 
 // 进度款收入行（与今日明细一致）
 function renderCalIncome(rec, showDetail) {
+  // 进度款收入仅在记录模式显示
+  if (!showDetail) return '';
   var inc = rec ? num(rec.progressIncome) : 0;
   if (inc <= 0) return '';
   return '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
     '<span class="rname grow">进度款收入</span>' +
     '<span class="rval">+' + inc + ' 元</span>' +
-    (showDetail
-      ? '<button class="del-x" onclick="calDeleteIncome(\'' + rec.id + '\')">×</button>'
-      : '<span style="width:16px"></span>') +
+    '<button class="del-x" onclick="calDeleteIncome(\'' + rec.id + '\')">×</button>' +
     '</div>';
 }
 
