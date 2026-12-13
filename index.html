@@ -786,13 +786,10 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   <div class="modal" style="max-width:400px">
     <h3 style="display:flex;align-items:center;justify-content:space-between;gap:6px">
       <span>雷达回波</span>
-      <div style="display:flex;gap:4px;flex:0 0 auto">
-        <button class="btn-sm blue" id="radar-tab-gd" onclick="switchRadar('gd')" style="padding:4px 9px;font-size:11px">广东</button>
-        <button class="btn-sm gray" id="radar-tab-cn" onclick="switchRadar('cn')" style="padding:4px 9px;font-size:11px">全国</button>
-      </div>
+      <span id="radar-loc" style="font-size:11px;color:var(--text-3);font-weight:400"></span>
     </h3>
     <div id="radar-desc" style="font-size:11px;color:var(--text-3);margin:-4px 0 8px;line-height:1.4">
-      广东省气象局雷达组合反射率（每6分钟一帧，约16分钟延迟）
+      中央气象台全国雷达拼图（每30分钟一帧，约1小时延迟）
     </div>
     <div id="radar-frame" style="position:relative;width:100%;height:60vh;max-height:420px;border-radius:10px;overflow:hidden;background:var(--gray-bg);margin-bottom:12px">
       <div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px">正在定位…</div>
@@ -2295,43 +2292,14 @@ var _weatherLastFetch = 0;
 var _forecastCache = null;   // {at, data}
 
 
-/* ==================== 雷达回波（广东省气象局 · 与停课铃同源） ==================== */
-var GD_RADAR_BASE = 'http://www.tqyb.com.cn/data/swan/mcr/';
-var GD_RADAR_INDEX = 'http://www.tqyb.com.cn/data/swan/mcr/indexgd.json';
+/* ==================== 雷达回波（中央气象台全国拼图） ==================== */
 var radarFrames = [];
 var radarIdx = 0;
 var radarPlayTimer = null;
-var radarSource = 'gd';   // 'gd' 广东 | 'cn' 全国
+var radarUserLat = null;
+var radarUserLon = null;
 
-var RADAR_DESC = {
-  gd: '广东省气象局雷达组合反射率（每6分钟一帧，约16分钟延迟）',
-  cn: '中央气象台全国雷达拼图（每30分钟一帧，约1小时延迟）'
-};
-
-function switchRadar(src) {
-  if (radarSource === src) return;
-  radarSource = src;
-  // 按钮样式
-  var gd = document.getElementById('radar-tab-gd');
-  var cn = document.getElementById('radar-tab-cn');
-  if (gd) gd.className = (src === 'gd') ? 'btn-sm blue' : 'btn-sm gray';
-  if (cn) cn.className = (src === 'cn') ? 'btn-sm blue' : 'btn-sm gray';
-  var desc = document.getElementById('radar-desc');
-  if (desc) desc.textContent = RADAR_DESC[src];
-
-  // 停止播放
-  if (radarPlayTimer) { clearInterval(radarPlayTimer); radarPlayTimer = null; }
-  var ctrl = document.getElementById('radar-controls');
-  if (ctrl) ctrl.remove();
-
-  var frame = document.getElementById('radar-frame');
-  frame.innerHTML = '<div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px">加载中…</div>';
-
-  if (src === 'gd') loadRadarGD();
-  else loadRadarCN();
-}
-
-// 全国雷达（中央气象台，30 分钟一帧）
+// 生成某 UTC 时次的全国雷达拼图 URL
 function radarCnUrl(dt) {
   var y = dt.getUTCFullYear();
   var mo = String(dt.getUTCMonth() + 1).padStart(2, '0');
@@ -2340,20 +2308,6 @@ function radarCnUrl(dt) {
   var mi = (dt.getUTCMinutes() >= 30) ? '30' : '00';
   return 'https://image.nmc.cn/product/' + y + '/' + mo + '/' + da +
          '/RDCP/medium/SEVP_AOC_RDCP_SLDAS3_ECREF_ACHN_L88_PI_' + y + mo + da + hh + mi + '00000.PNG';
-}
-
-function loadRadarCN() {
-  radarFrames = [];
-  var now = new Date();
-  var base = new Date(now.getTime());
-  base.setUTCMinutes(base.getUTCMinutes() >= 30 ? 30 : 0, 0, 0);
-  for (var i = 12; i >= 0; i--) {
-    var dt = new Date(base.getTime() - i * 30 * 60000 - 60 * 60000);
-    radarFrames.push({ dt: dt, url: radarCnUrl(dt), isCN: true });
-  }
-  radarIdx = radarFrames.length - 1;
-  renderRadarUI();
-  loadRadarFrame(radarIdx);
 }
 
 function openRadar() {
@@ -2365,48 +2319,32 @@ function openRadar() {
 
   var frame = document.getElementById('radar-frame');
   var locEl = document.getElementById('radar-loc');
-  if (locEl) locEl.textContent = '广东省气象局';
-
   frame.innerHTML = '<div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px">加载雷达数据…</div>';
+  if (locEl) locEl.textContent = '定位中…';
 
-  // 恢复按钮与说明
-  var gdBtn = document.getElementById('radar-tab-gd');
-  var cnBtn = document.getElementById('radar-tab-cn');
-  if (gdBtn) gdBtn.className = (radarSource === 'gd') ? 'btn-sm blue' : 'btn-sm gray';
-  if (cnBtn) cnBtn.className = (radarSource === 'cn') ? 'btn-sm blue' : 'btn-sm gray';
-  var descEl = document.getElementById('radar-desc');
-  if (descEl) descEl.textContent = RADAR_DESC[radarSource];
-
-  if (radarSource === 'gd') loadRadarGD();
-  else loadRadarCN();
-}
-
-function loadRadarGD() {
-  var url = GD_RADAR_INDEX + '?_=' + Date.now();
-  fetch(url).then(function (r) { return r.json(); }).then(function (d) {
-    if (!d || !d.images || d.images.length === 0) {
-      showRadarError();
-      return;
-    }
-    radarFrames = d.images.map(function (name, i) {
-      return {
-        url: GD_RADAR_BASE + name,
-        time: d.times && d.times[i] ? d.times[i] : null,
-        name: name
-      };
-    });
-    radarIdx = radarFrames.length - 1;
-    renderRadarUI();
-    loadRadarFrame(radarIdx);
-  }).catch(function () {
-    showRadarError();
+  // 先定位（显示当前位置），再加载全国雷达
+  getWeatherCoords(function (lat, lon) {
+    radarUserLat = lat;
+    radarUserLon = lon;
+    if (locEl) locEl.textContent = lat.toFixed(2) + ', ' + lon.toFixed(2);
+    loadRadarCN();
   });
 }
 
-function showRadarError() {
-  var frame = document.getElementById('radar-frame');
-  frame.innerHTML = '<div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;text-align:center;padding:20px">' +
-    '雷达数据加载失败<br><span style="font-size:11px;color:var(--text-3)">请检查网络后重试</span></div>';
+// 全国雷达（中央气象台，30 分钟一帧）
+function loadRadarCN() {
+  radarFrames = [];
+  var now = new Date();
+  var base = new Date(now.getTime());
+  base.setUTCMinutes(base.getUTCMinutes() >= 30 ? 30 : 0, 0, 0);
+  // 数据约 1 小时延迟，往回推
+  for (var i = 12; i >= 0; i--) {
+    var dt = new Date(base.getTime() - i * 30 * 60000 - 60 * 60000);
+    radarFrames.push({ dt: dt, url: radarCnUrl(dt) });
+  }
+  radarIdx = radarFrames.length - 1;
+  renderRadarUI();
+  loadRadarFrame(radarIdx);
 }
 
 function renderRadarUI() {
@@ -2478,24 +2416,12 @@ function loadRadarFrame(i) {
   var timeEl = document.getElementById('radar-time');
   if (!img) return;
 
-  // 时间显示（北京时间）
-  if (timeEl) {
-    var txt = '';
-    var d = null;
-    if (f.isCN && f.dt) {
-      // 全国雷达：UTC 时间转北京时间
-      d = new Date(f.dt.getTime() + 8 * 3600000);
-      txt = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
-    } else if (f.time) {
-      // 广东雷达：索引里的毫秒时间戳
-      d = new Date(f.time);
-      txt = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    } else if (f.name) {
-      // 兜底：从文件名解析
-      var m = f.name.match(/_(\d{8})(\d{2})(\d{2})(\d{2})_/);
-      if (m) txt = m[2] + ':' + m[3];
-    }
-    timeEl.textContent = txt;
+  // 时间显示（UTC → 北京时间）
+  if (timeEl && f.dt) {
+    var bj = new Date(f.dt.getTime() + 8 * 3600000);
+    timeEl.textContent =
+      String(bj.getUTCHours()).padStart(2, '0') + ':' +
+      String(bj.getUTCMinutes()).padStart(2, '0');
   }
 
   if (loading) loading.style.display = 'flex';
@@ -2506,7 +2432,15 @@ function loadRadarFrame(i) {
     if (loading) loading.style.display = 'none';
   };
   probe.onerror = function () {
-    if (loading) { loading.textContent = '该时次暂无数据'; }
+    // 该时次未发布，自动往前退一帧
+    if (i > 0) {
+      radarIdx = i - 1;
+      var sl = document.getElementById('radar-slider');
+      if (sl) sl.value = radarIdx;
+      loadRadarFrame(radarIdx);
+    } else if (loading) {
+      loading.textContent = '暂无雷达数据';
+    }
   };
   probe.src = f.url;
 }
