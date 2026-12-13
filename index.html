@@ -177,18 +177,24 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   gap:2px;
 }
 .legend-item{
-  display:flex;align-items:center;gap:6px;
+  display:flex;align-items:center;gap:4px;
   padding:4px 0;font-size:13px;
   min-width:0;
 }
 .legend-dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+/* 名字：固定宽度，保证后续奖牌起点一致 */
 .legend-name{
-  flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  cursor:pointer;min-width:0;
+  flex:0 0 48px;width:48px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  cursor:pointer;
 }
 .legend-name:active{color:#2563eb}
-.legend-medal{margin-left:3px;font-size:12px;flex:0 0 auto}
-.legend-hours{color:#f59e0b;font-size:12px;white-space:nowrap;flex:0 0 auto;margin-left:4px}
+/* 奖牌：紧跟名字右侧，竖向对齐 */
+.legend-medal{
+  font-size:12px;flex:0 0 auto;white-space:nowrap;
+  width:14px;text-align:left;line-height:1;
+}
+.legend-hours{color:#f59e0b;font-size:11px;white-space:nowrap;flex:0 0 auto;margin-left:auto;padding-left:4px;font-variant-numeric:tabular-nums}
 
 /* ===== 已开工 / 距过年 上下两行 ===== */
 .split-box{
@@ -207,6 +213,10 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 /* 第二行：距过年 */
 .split-row.right{
   background:linear-gradient(135deg, rgba(248,113,113,.26) 0%, rgba(220,38,38,.08) 100%);
+}
+/* 第三行：当天天气 */
+.split-row.weather{
+  background:linear-gradient(135deg, rgba(56,189,248,.26) 0%, rgba(14,165,233,.08) 100%);
 }
 /* 图标 */
 .split-row .ico{
@@ -565,6 +575,11 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
             <span class="ico">🧧</span>
             <span class="lbl">距过年</span>
             <span class="val" style="color:#b91c1c"><b id="newyear-countdown-text">0</b><i>天</i></span>
+          </div>
+          <div class="split-row weather" id="weather-row">
+            <span class="ico" id="weather-icon">🌤️</span>
+            <span class="lbl" id="weather-label">天气</span>
+            <span class="val" style="color:#0369a1"><b id="weather-temp">--</b><i>°C</i></span>
           </div>
         </div>
       </div>
@@ -2127,7 +2142,127 @@ function renderMain() {
 
   updateDateBtn();
   updateNewYearCountdown();
+  updateWeather();
   loadWorkersThenRenderAll();
+}
+
+
+/* ==================== 当天天气 ==================== */
+// WMO 天气代码 → {图标, 中文}
+var WMO_MAP = {
+  0:  { i: '☀️', t: '晴' },
+  1:  { i: '🌤️', t: '大部晴' },
+  2:  { i: '⛅', t: '多云' },
+  3:  { i: '☁️', t: '阴' },
+  45: { i: '🌫️', t: '雾' },
+  48: { i: '🌫️', t: '雾凇' },
+  51: { i: '🌦️', t: '小毛雨' },
+  53: { i: '🌦️', t: '毛雨' },
+  55: { i: '🌧️', t: '大毛雨' },
+  56: { i: '🌧️', t: '冻毛雨' },
+  57: { i: '🌧️', t: '冻毛雨' },
+  61: { i: '🌦️', t: '小雨' },
+  63: { i: '🌧️', t: '中雨' },
+  65: { i: '🌧️', t: '大雨' },
+  66: { i: '🌧️', t: '冻雨' },
+  67: { i: '🌧️', t: '冻雨' },
+  71: { i: '🌨️', t: '小雪' },
+  73: { i: '🌨️', t: '中雪' },
+  75: { i: '❄️', t: '大雪' },
+  77: { i: '🌨️', t: '米雪' },
+  80: { i: '🌦️', t: '小阵雨' },
+  81: { i: '🌧️', t: '阵雨' },
+  82: { i: '⛈️', t: '强阵雨' },
+  85: { i: '🌨️', t: '小阵雪' },
+  86: { i: '❄️', t: '大阵雪' },
+  95: { i: '⛈️', t: '雷阵雨' },
+  96: { i: '⛈️', t: '雷雨冰雹' },
+  99: { i: '⛈️', t: '雷雨冰雹' }
+};
+
+function wmoInfo(code) {
+  return WMO_MAP[code] || { i: '🌡️', t: '未知' };
+}
+
+// 缓存的定位（避免每次重新定位）
+var WEATHER_POS_KEY = 'gongchengzhangmu_weather_pos';
+
+function getSavedPos() {
+  try {
+    var v = localStorage.getItem(WEATHER_POS_KEY);
+    return v ? JSON.parse(v) : null;
+  } catch (e) { return null; }
+}
+function savePos(lat, lon) {
+  try { localStorage.setItem(WEATHER_POS_KEY, JSON.stringify({ lat: lat, lon: lon, at: Date.now() })); } catch (e) {}
+}
+
+// 获取坐标：优先浏览器定位，失败则用 IP 定位
+function getWeatherCoords(cb) {
+  var saved = getSavedPos();
+  // 缓存 6 小时内有效
+  if (saved && (Date.now() - saved.at) < 6 * 3600 * 1000) {
+    cb(saved.lat, saved.lon);
+    return;
+  }
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(function (p) {
+      savePos(p.coords.latitude, p.coords.longitude);
+      cb(p.coords.latitude, p.coords.longitude);
+    }, function () {
+      ipLocate(cb);
+    }, { timeout: 8000, maximumAge: 3600000 });
+  } else {
+    ipLocate(cb);
+  }
+}
+
+function ipLocate(cb) {
+  // 免费 IP 定位（HTTP 服务在 https 页面可能被拦，失败则用默认城市）
+  fetch('https://ipapi.co/json/').then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.latitude && d.longitude) {
+        savePos(d.latitude, d.longitude);
+        cb(d.latitude, d.longitude);
+      } else { cb(30.58, 114.27); } // 默认武汉
+    })
+    .catch(function () { cb(30.58, 114.27); });
+}
+
+var _weatherLastFetch = 0;
+
+function updateWeather() {
+  if (!currentLedger) return;
+  var row = document.getElementById('weather-row');
+  if (!row) return;
+  // 10 分钟内不重复请求
+  if (Date.now() - _weatherLastFetch < 10 * 60 * 1000) return;
+  _weatherLastFetch = Date.now();
+
+  getWeatherCoords(function (lat, lon) {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat +
+              '&longitude=' + lon + '&current=temperature_2m,weather_code&timezone=auto';
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.current) { setWeatherFail(); return; }
+      var temp = Math.round(d.current.temperature_2m);
+      var info = wmoInfo(d.current.weather_code);
+      var iconEl = document.getElementById('weather-icon');
+      var tempEl = document.getElementById('weather-temp');
+      var labelEl = document.getElementById('weather-label');
+      if (iconEl) iconEl.textContent = info.i;
+      if (tempEl) tempEl.textContent = String(temp);
+      if (labelEl) labelEl.textContent = info.t;
+    }).catch(function () { setWeatherFail(); });
+  });
+}
+
+function setWeatherFail() {
+  var iconEl = document.getElementById('weather-icon');
+  var tempEl = document.getElementById('weather-temp');
+  var labelEl = document.getElementById('weather-label');
+  if (iconEl) iconEl.textContent = '🌡️';
+  if (tempEl) tempEl.textContent = '--';
+  if (labelEl) labelEl.textContent = '天气';
 }
 
 function updateNewYearCountdown() {
@@ -2355,10 +2490,11 @@ function renderPie(workers, records) {
   var medalIcons = ['🥇', '🥈', '🥉'];
   for (var n = 0; n < labels.length; n++) {
     var pct = total > 0 ? (data[n] / total * 100).toFixed(1) : '0.0';
-    var medal = n < 3 ? '<span class="legend-medal">' + medalIcons[n] + '</span>' : '';
+    var medal = '<span class="legend-medal">' + (n < 3 ? medalIcons[n] : '') + '</span>';
     legendHtml += '<div class="legend-item">' +
       '<span class="legend-dot" style="background:' + colors[n] + '"></span>' +
-      '<span class="legend-name" onclick="openWorkerDetail(\'' + workerIds[n] + '\')">' + escapeHtml(labels[n]) + medal + '</span>' +
+      '<span class="legend-name" onclick="openWorkerDetail(\'' + workerIds[n] + '\')">' + escapeHtml(labels[n]) + '</span>' +
+      medal +
       '<span class="legend-hours">' + num(data[n]) + ' 小时</span>' +
       '<span class="legend-pct">' + pct + '%</span>' +
       '</div>';
