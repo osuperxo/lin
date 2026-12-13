@@ -682,7 +682,10 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   <div class="card" id="cal-detail-card" style="display:none">
     <div class="card-title" style="margin-bottom:10px">
       <span id="cal-detail-title">—</span>
-      <button class="back" onclick="closeCalDetail()" style="font-size:14px;padding:2px 8px" title="收起">×</button>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button class="back" id="cal-detail-toggle" onclick="toggleCalDetailMode()" style="font-size:16px;padding:2px 8px" title="切换记录模式">👁</button>
+        <button class="back" onclick="closeCalDetail()" style="font-size:14px;padding:2px 8px" title="收起">×</button>
+      </div>
     </div>
     <div id="cal-detail-body"></div>
   </div>
@@ -3739,10 +3742,12 @@ function renderDayList() {
 
 /* ==================== 编辑工人记录字段（工时/借支） ==================== */
 function editItemField(recId, workerId, field, from) {
-  // from: undefined/'main' = 主界面；'dd' = 日期详情页
+  // from: undefined/'main' = 主界面；'dd' = 日期详情页；'cal' = 日历明细
   var isDD = (from === 'dd');
+  var isCal = (from === 'cal');
   function refreshAfterEdit() {
     if (isDD) { renderDayDetail(); }
+    else if (isCal) { renderCalDetail(); }
     else { loadWorkersThenRenderAll(); }   // 主界面：同时刷新饼图与明细
   }
   if (!currentLedger) return;
@@ -4473,7 +4478,8 @@ function renderCalendar(records) {
   grid.innerHTML = html;
 }
 
-var calPickDate = null;   // 当前选中的日历日期
+var calPickDate = null;      // 当前选中的日历日期
+var calDetailMode = 'view';  // 'view' 查看 | 'record' 记录
 
 function pickDate(dateStr) {
   calPickDate = dateStr;
@@ -4488,8 +4494,22 @@ function pickDate(dateStr) {
 
 function closeCalDetail() {
   calPickDate = null;
+  calDetailMode = 'view';
   var card = document.getElementById('cal-detail-card');
   if (card) card.style.display = 'none';
+  var btn = document.getElementById('cal-detail-toggle');
+  if (btn) btn.textContent = '👁';
+}
+
+function toggleCalDetailMode() {
+  if (isCurrentLedgerArchived()) {
+    toast('该账本已归档，无法编辑');
+    return;
+  }
+  calDetailMode = calDetailMode === 'record' ? 'view' : 'record';
+  var btn = document.getElementById('cal-detail-toggle');
+  if (btn) btn.textContent = calDetailMode === 'record' ? '✏️' : '👁';
+  renderCalDetail();
 }
 
 function renderCalDetail() {
@@ -4503,17 +4523,19 @@ function renderCalDetail() {
   if (titleEl) titleEl.textContent = fmtDateShort(calPickDate);
   body.innerHTML = '<div class="hint" style="padding:12px 0;text-align:center">加载中…</div>';
 
+  var showDetail = (calDetailMode === 'record');
+
   getDayRecord(calPickDate, function (rec) {
     // 当天完全没有记录
     if (!rec || ((!rec.items || rec.items.length === 0) && !num(rec.progressIncome))) {
-      body.innerHTML = '<div class="hint" style="text-align:center">当天还没有记录</div>';
+      body.innerHTML = '<div class="hint" style="grid-column:1 / -1;text-align:center">当天还没有记录</div>';
       return;
     }
 
     // 只有进度款、没有工人记录
     if (!rec.items || rec.items.length === 0) {
-      body.innerHTML = '<div class="hint" style="text-align:center">当天没有工时记录</div>' +
-        renderCalIncome(rec) + renderCalHoursTotal(rec);
+      body.innerHTML = '<div class="hint" style="grid-column:1 / -1;text-align:center">当天没有工时记录</div>' +
+        renderCalIncome(rec, showDetail) + renderCalHoursTotal(rec);
       return;
     }
 
@@ -4536,22 +4558,35 @@ function renderCalDetail() {
         var color = w ? w.color : '#c0c8d4';
         advSum += num(it.advance);
 
-        // 查看模式：显示工时；有借支的工人名字与工时之间显示绿点
-        var hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
-        var hasRmb = num(it.advance) > 0;
+        var hoursHtml, advHtml;
+        if (showDetail) {
+          // 记录模式：工时/借支可点击修改
+          hoursHtml = '<span class="rval" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'hours\',\'cal\')" style="cursor:pointer">' +
+            (it.hours > 0 ? num(it.hours) + '小时' : '＋记工时') + '</span>';
+          advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\',\'cal\')" style="cursor:pointer">' +
+            (it.advance ? '借' + num(it.advance) : '＋借支') + '</span>';
+        } else {
+          hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
+          advHtml = '';
+        }
+
+        // 查看模式下，有借支的工人名字与工时之间显示绿点
+        var hasRmb = (!showDetail && num(it.advance) > 0);
         var rmbTag = hasRmb ? '<span class="rmb" title="有借支"></span>' : '';
 
         html += '<div class="rec-line" style="border-left:3px solid ' + color +
           ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname' + (hasRmb ? '' : ' grow') + '">' + escapeHtml(wname) + '</span>' +
           rmbTag +
-          '<div class="rec-nums">' + hoursHtml + '</div>' +
-          '<span style="width:16px"></span>' +
+          '<div class="rec-nums">' + hoursHtml + advHtml + '</div>' +
+          (showDetail
+            ? '<button class="del-x" onclick="calDeleteItem(\'' + rec.id + '\',\'' + it.workerId + '\')">×</button>'
+            : '<span style="width:16px"></span>') +
           '</div>';
       }
 
       body.innerHTML = html +
-        renderCalIncome(rec) +
+        renderCalIncome(rec, showDetail) +
         renderCalHoursTotal(rec) +
         (advSum > 0
           ? '<div class="sum-bar green-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>'
@@ -4560,15 +4595,58 @@ function renderCalDetail() {
   });
 }
 
+// 日历明细：删除某工人的记录
+function calDeleteItem(recId, workerId) {
+  if (isCurrentLedgerArchived()) { toast('该账本已归档，无法编辑'); return; }
+  if (!confirm('删除这条记录？')) return;
+  idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (list) {
+    var rec = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === recId) { rec = list[i]; break; }
+    }
+    if (!rec) { renderCalDetail(); return; }
+    rec.items = (rec.items || []).filter(function (it) { return it.workerId !== workerId; });
+    idbPut('dayRecords', rec).then(function () {
+      renderCalDetail();
+      // 同步刷新日历圆点
+      idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (rs) {
+        renderCalendar(rs);
+      });
+    });
+  });
+}
+
 // 进度款收入行（与今日明细一致）
-function renderCalIncome(rec) {
+function renderCalIncome(rec, showDetail) {
   var inc = rec ? num(rec.progressIncome) : 0;
   if (inc <= 0) return '';
   return '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
     '<span class="rname grow">进度款收入</span>' +
     '<span class="rval">+' + inc + ' 元</span>' +
-    '<span style="width:16px"></span>' +
+    (showDetail
+      ? '<button class="del-x" onclick="calDeleteIncome(\'' + rec.id + '\')">×</button>'
+      : '<span style="width:16px"></span>') +
     '</div>';
+}
+
+// 日历明细：删除进度款收入
+function calDeleteIncome(recId) {
+  if (isCurrentLedgerArchived()) { toast('该账本已归档，无法编辑'); return; }
+  if (!confirm('删除进度款收入？')) return;
+  idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (list) {
+    var rec = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === recId) { rec = list[i]; break; }
+    }
+    if (!rec) { renderCalDetail(); return; }
+    rec.progressIncome = 0;
+    idbPut('dayRecords', rec).then(function () {
+      renderCalDetail();
+      idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (rs) {
+        renderCalendar(rs);
+      });
+    });
+  });
 }
 
 // 当日工时合计（与今日明细一致）
