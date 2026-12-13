@@ -381,6 +381,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .modal-bg{
   position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;
   align-items:center;justify-content:center;z-index:1000;padding:24px;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
 }
 .modal-bg.show{display:flex}
 .modal{background:var(--card);border-radius:16px;padding:22px;width:100%;max-width:340px;color:var(--text)}
@@ -783,7 +784,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 <div class="modal-bg" id="ledger-switch-modal">
   <div class="modal" style="max-width:360px;max-height:75vh;display:flex;flex-direction:column">
     <h3 style="flex:0 0 auto">切换账本</h3>
-    <div id="ledger-switch-body" style="flex:1;overflow-y:auto;margin-bottom:12px"></div>
+    <div id="ledger-switch-body" style="flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-bottom:12px"></div>
     <div class="modal-actions" style="flex:0 0 auto">
       <button class="btn-sm gray" onclick="closeLedgerSwitch()">取消</button>
     </div>
@@ -928,7 +929,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 <div class="modal-bg" id="settle-modal">
   <div class="modal" style="max-width:400px;max-height:80vh;display:flex;flex-direction:column">
     <h3 style="flex:0 0 auto">应结工资</h3>
-    <div id="settle-body" style="flex:1;overflow-y:auto;margin-bottom:12px"></div>
+    <div id="settle-body" style="flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-bottom:12px"></div>
     <div class="modal-actions" style="flex:0 0 auto">
       <button class="btn-sm gray" onclick="closeSettleModal()">关闭</button>
     </div>
@@ -939,7 +940,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 <div class="modal-bg" id="worker-detail-modal">
   <div class="modal" style="max-width:400px;max-height:80vh;display:flex;flex-direction:column">
     <h3 style="flex:0 0 auto" id="wd-title">工人明细</h3>
-    <div id="wd-body" style="flex:1;overflow-y:auto;margin-bottom:12px"></div>
+    <div id="wd-body" style="flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-bottom:12px"></div>
     <div class="modal-actions" style="flex:0 0 auto">
       <button class="btn-sm gray" onclick="closeWorkerDetail()">关闭</button>
     </div>
@@ -970,7 +971,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 <div class="modal-bg" id="manage-modal">
   <div class="modal" style="max-width:400px;max-height:85vh;display:flex;flex-direction:column">
     <h3 style="flex:0 0 auto">工人与工种管理</h3>
-    <div id="manage-body" style="flex:1;overflow-y:auto;margin-bottom:12px"></div>
+    <div id="manage-body" style="flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-bottom:12px"></div>
     <div class="modal-actions" style="flex:0 0 auto">
       <button class="btn-sm gray" onclick="closeManageModal()">关闭</button>
     </div>
