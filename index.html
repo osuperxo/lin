@@ -196,6 +196,24 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 }
 .legend-hours{color:#f59e0b;font-size:11px;white-space:nowrap;flex:0 0 auto;margin-left:auto;padding-left:4px;font-variant-numeric:tabular-nums}
 
+
+/* ===== 7天预报列表 ===== */
+.wf-row{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 10px;border-radius:10px;
+  background:var(--gray-bg);margin-bottom:6px;
+  font-size:13px;
+}
+.wf-row:last-child{margin-bottom:0}
+.wf-day{display:flex;flex-direction:column;flex:0 0 46px;line-height:1.25}
+.wf-day b{font-size:13px;font-weight:600;color:var(--text)}
+.wf-day span{font-size:11px;color:var(--text-3)}
+.wf-icon{font-size:19px;flex:0 0 24px;text-align:center}
+.wf-desc{flex:1;font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wf-temp{display:flex;align-items:baseline;gap:5px;flex:0 0 auto}
+.wf-temp b{font-size:14px;font-weight:700;color:#dc2626;font-variant-numeric:tabular-nums}
+.wf-temp span{font-size:12px;color:#2563eb;font-variant-numeric:tabular-nums}
+
 /* ===== 已开工 / 距过年 上下两行 ===== */
 .split-box{
   position:relative;display:flex;flex-direction:column;
@@ -576,7 +594,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
             <span class="lbl">距过年</span>
             <span class="val" style="color:#b91c1c"><b id="newyear-countdown-text">0</b><i>天</i></span>
           </div>
-          <div class="split-row weather" id="weather-row">
+          <div class="split-row weather" id="weather-row" onclick="openWeatherModal()" style="cursor:pointer" title="点击查看7天预报">
             <span class="ico" id="weather-icon">🌤️</span>
             <span class="lbl" id="weather-label">天气</span>
             <span class="val" style="color:#0369a1"><b id="weather-temp">--</b><i>°C</i></span>
@@ -759,6 +777,23 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 </div>
 
 <!-- ==================== 设置菜单 ==================== -->
+
+<!-- ==================== 7天天气预报 ==================== -->
+
+<div class="modal-bg" id="weather-modal">
+  <div class="modal" style="max-width:360px">
+    <h3 style="display:flex;align-items:center;justify-content:space-between">
+      <span>未来 7 天天气</span>
+    </h3>
+    <div id="weather-forecast" style="margin-bottom:12px">
+      <div class="hint" style="padding:20px 0;text-align:center">加载中…</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-sm gray" onclick="closeWeatherModal()">关闭</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-bg" id="settings-menu-modal">
   <div class="modal">
     <h3>设置</h3>
@@ -2231,6 +2266,86 @@ function ipLocate(cb) {
 
 var _weatherLastFetch = 0;
 
+
+/* ==================== 7天天气预报弹窗 ==================== */
+var _forecastCache = null;   // {at, data}
+
+function openWeatherModal() {
+  var modal = document.getElementById('weather-modal');
+  if (!modal) return;
+  modal.classList.add('show');
+
+  var box = document.getElementById('weather-forecast');
+  box.innerHTML = '<div class="hint" style="padding:20px 0;text-align:center">加载中…</div>';
+
+  // 10 分钟内用缓存
+  if (_forecastCache && (Date.now() - _forecastCache.at) < 10 * 60 * 1000) {
+    renderForecast(_forecastCache.data);
+    return;
+  }
+
+  getWeatherCoords(function (lat, lon) {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat +
+              '&longitude=' + lon +
+              '&daily=weather_code,temperature_2m_max,temperature_2m_min' +
+              '&timezone=auto&forecast_days=7';
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.daily) {
+        box.innerHTML = '<div class="hint" style="padding:20px 0;text-align:center">天气获取失败，请检查网络</div>';
+        return;
+      }
+      _forecastCache = { at: Date.now(), data: d };
+      renderForecast(d);
+    }).catch(function () {
+      box.innerHTML = '<div class="hint" style="padding:20px 0;text-align:center">天气获取失败，请检查网络</div>';
+    });
+  });
+}
+
+function closeWeatherModal() {
+  document.getElementById('weather-modal').classList.remove('show');
+}
+
+var WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
+
+function renderForecast(d) {
+  var box = document.getElementById('weather-forecast');
+  var daily = d.daily;
+  if (!daily || !daily.time || daily.time.length === 0) {
+    box.innerHTML = '<div class="hint" style="padding:20px 0;text-align:center">暂无预报数据</div>';
+    return;
+  }
+  var today = todayStr();
+  var html = '';
+  for (var i = 0; i < daily.time.length; i++) {
+    var dateStr = daily.time[i];
+    var code = daily.weather_code[i];
+    var tMax = Math.round(daily.temperature_2m_max[i]);
+    var tMin = Math.round(daily.temperature_2m_min[i]);
+    var info = wmoInfo(code);
+
+    // 星期与日期
+    var dt = new Date(dateStr + 'T00:00:00');
+    var wd = WEEK_CN[dt.getDay()];
+    var label = (dateStr === today) ? '今天' : '周' + wd;
+    var mmdd = dateStr.slice(5);
+
+    html += '<div class="wf-row">' +
+      '<div class="wf-day">' +
+        '<b>' + label + '</b>' +
+        '<span>' + mmdd + '</span>' +
+      '</div>' +
+      '<div class="wf-icon">' + info.i + '</div>' +
+      '<div class="wf-desc">' + info.t + '</div>' +
+      '<div class="wf-temp">' +
+        '<b>' + tMax + '°</b>' +
+        '<span>' + tMin + '°</span>' +
+      '</div>' +
+      '</div>';
+  }
+  box.innerHTML = html;
+}
+
 function updateWeather() {
   if (!currentLedger) return;
   var row = document.getElementById('weather-row');
@@ -2264,6 +2379,7 @@ function setWeatherFail() {
   if (tempEl) tempEl.textContent = '--';
   if (labelEl) labelEl.textContent = '天气';
 }
+
 
 function updateNewYearCountdown() {
   // 春节（农历正月初一）公历日期表
