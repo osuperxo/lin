@@ -789,7 +789,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <span id="radar-loc" style="font-size:11px;color:var(--text-3);font-weight:400"></span>
     </h3>
     <div style="font-size:11px;color:var(--text-3);margin:-4px 0 8px;line-height:1.4">
-      近实时回波动画：覆盖过去约 2-3 小时，可拖动底部时间轴查看各时段。
+      数据：广东省气象局雷达组合反射率（每6分钟一帧，约10分钟延迟）
     </div>
     <div id="radar-frame" style="position:relative;width:100%;height:60vh;max-height:420px;border-radius:10px;overflow:hidden;background:var(--gray-bg);margin-bottom:12px">
       <div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px">正在定位…</div>
@@ -2292,57 +2292,165 @@ var _weatherLastFetch = 0;
 var _forecastCache = null;   // {at, data}
 
 
-/* ==================== 雷达回波 ==================== */
+/* ==================== 雷达回波（广东省气象局 · 与停课铃同源） ==================== */
+var GD_RADAR_BASE = 'http://www.tqyb.com.cn/data/swan/mcr/';
+var GD_RADAR_INDEX = 'http://www.tqyb.com.cn/data/swan/mcr/indexgd.json';
+var radarFrames = [];
+var radarIdx = 0;
+var radarPlayTimer = null;
+var radarRegion = 'gd';   // 'gd' 广东 | 'gz' 广州
+
 function openRadar() {
   var modal = document.getElementById('radar-modal');
   if (!modal) return;
-  // 先关闭"未来7天天气"弹窗，避免叠加
   var wm = document.getElementById('weather-modal');
   if (wm) wm.classList.remove('show');
   modal.classList.add('show');
 
   var frame = document.getElementById('radar-frame');
   var locEl = document.getElementById('radar-loc');
-  frame.innerHTML = '<div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px">正在定位…</div>';
-  if (locEl) locEl.textContent = '';
+  if (locEl) locEl.textContent = '广东省气象局';
 
-  getWeatherCoords(function (lat, lon) {
-    // 定位成功：显示经纬度
-    if (locEl) {
-      locEl.textContent = lat.toFixed(2) + ', ' + lon.toFixed(2);
+  frame.innerHTML = '<div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px">加载雷达数据…</div>';
+
+  loadRadarIndex();
+}
+
+function loadRadarIndex() {
+  var url = 'http://www.tqyb.com.cn/data/swan/mcr/index' + radarRegion + '.json?_=' + Date.now();
+  fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d || !d.images || d.images.length === 0) {
+      showRadarError();
+      return;
     }
-    // Windy 雷达嵌入页
-    var url = 'https://embed.windy.com/embed2.html' +
-      '?lat=' + lat.toFixed(4) +
-      '&lon=' + lon.toFixed(4) +
-      '&zoom=7' +
-      '&overlay=radar' +
-      '&level=surface' +
-      '&menu=' +
-      '&message=' +
-      '&marker=true' +
-      '&calendar=' +
-      '&pressure=' +
-      '&type=map' +
-      '&location=coordinates' +
-      '&detail=' +
-      '&metricWind=default' +
-      '&metricTemp=default' +
-      '&radarRange=-1';
-
-    frame.innerHTML = '<iframe src="' + url + '" ' +
-      'style="width:100%;height:100%;border:0;display:block" ' +
-      'frameborder="0" allowfullscreen></iframe>';
+    radarFrames = d.images.map(function (name, i) {
+      return {
+        url: GD_RADAR_BASE + name,
+        time: d.times && d.times[i] ? d.times[i] : null,
+        name: name
+      };
+    });
+    radarIdx = radarFrames.length - 1;
+    renderRadarUI();
+    loadRadarFrame(radarIdx);
+  }).catch(function () {
+    showRadarError();
   });
+}
+
+function showRadarError() {
+  var frame = document.getElementById('radar-frame');
+  frame.innerHTML = '<div class="hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;text-align:center;padding:20px">' +
+    '雷达数据加载失败<br><span style="font-size:11px;color:var(--text-3)">请检查网络后重试</span></div>';
+}
+
+function renderRadarUI() {
+  var frame = document.getElementById('radar-frame');
+  frame.innerHTML =
+    '<img id="radar-img" alt="雷达回波" style="width:100%;height:100%;object-fit:contain;display:block;background:#fff">' +
+    '<div id="radar-loading" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;' +
+      'font-size:13px;color:var(--text-3);background:var(--gray-bg)">加载中…</div>';
+
+  var wrap = document.getElementById('radar-controls');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'radar-controls';
+    wrap.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px';
+    frame.parentNode.insertBefore(wrap, frame.nextSibling);
+  }
+  wrap.innerHTML =
+    '<button class="btn-sm gray" id="radar-prev" onclick="radarStep(-1)" style="padding:6px 10px">◀</button>' +
+    '<button class="btn-sm blue" id="radar-play" onclick="radarTogglePlay()" style="padding:6px 12px">▶ 播放</button>' +
+    '<button class="btn-sm gray" id="radar-next" onclick="radarStep(1)" style="padding:6px 10px">▶</button>' +
+    '<input type="range" id="radar-slider" min="0" max="' + (radarFrames.length - 1) + '" value="' + radarIdx + '" ' +
+      'oninput="radarSeek(this.value)" style="flex:1;min-width:0">' +
+    '<span id="radar-time" style="font-size:11px;color:var(--text-2);white-space:nowrap;flex:0 0 auto"></span>';
+}
+
+function radarSeek(i) {
+  radarIdx = parseInt(i, 10);
+  loadRadarFrame(radarIdx);
+}
+
+function radarStep(dir) {
+  if (radarFrames.length === 0) return;
+  radarIdx = (radarIdx + dir + radarFrames.length) % radarFrames.length;
+  var sl = document.getElementById('radar-slider');
+  if (sl) sl.value = radarIdx;
+  loadRadarFrame(radarIdx);
+}
+
+function radarTogglePlay() {
+  var btn = document.getElementById('radar-play');
+  if (radarPlayTimer) {
+    clearInterval(radarPlayTimer);
+    radarPlayTimer = null;
+    if (btn) { btn.textContent = '▶ 播放'; btn.className = 'btn-sm blue'; }
+    return;
+  }
+  if (btn) { btn.textContent = '⏸ 暂停'; btn.className = 'btn-sm gray'; }
+  radarIdx = 0;
+  loadRadarFrame(0);
+  radarPlayTimer = setInterval(function () {
+    radarIdx++;
+    if (radarIdx >= radarFrames.length) {
+      clearInterval(radarPlayTimer);
+      radarPlayTimer = null;
+      if (btn) { btn.textContent = '▶ 播放'; btn.className = 'btn-sm blue'; }
+      return;
+    }
+    var sl = document.getElementById('radar-slider');
+    if (sl) sl.value = radarIdx;
+    loadRadarFrame(radarIdx);
+  }, 400);
+}
+
+function loadRadarFrame(i) {
+  var f = radarFrames[i];
+  if (!f) return;
+  var img = document.getElementById('radar-img');
+  var loading = document.getElementById('radar-loading');
+  var timeEl = document.getElementById('radar-time');
+  if (!img) return;
+
+  // 时间：优先用索引里的时间戳（毫秒）
+  if (timeEl) {
+    var txt = '';
+    if (f.time) {
+      var d = new Date(f.time);
+      var hh = String(d.getHours()).padStart(2, '0');
+      var mi = String(d.getMinutes()).padStart(2, '0');
+      txt = hh + ':' + mi;
+    } else {
+      // 从文件名解析 20261213194800
+      var m = f.name.match(/_(\d{14})_/);
+      if (m) txt = m[1].slice(8, 10) + ':' + m[1].slice(10, 12);
+    }
+    timeEl.textContent = txt;
+  }
+
+  if (loading) loading.style.display = 'flex';
+
+  var probe = new Image();
+  probe.onload = function () {
+    img.src = f.url;
+    if (loading) loading.style.display = 'none';
+  };
+  probe.onerror = function () {
+    if (loading) { loading.textContent = '该时次暂无数据'; }
+  };
+  probe.src = f.url;
 }
 
 function closeRadarModal() {
   var modal = document.getElementById('radar-modal');
   if (!modal) return;
   modal.classList.remove('show');
-  // 关闭时清空 iframe，停止加载与省电
+  if (radarPlayTimer) { clearInterval(radarPlayTimer); radarPlayTimer = null; }
   var frame = document.getElementById('radar-frame');
   if (frame) frame.innerHTML = '';
+  var ctrl = document.getElementById('radar-controls');
+  if (ctrl) ctrl.remove();
 }
 
 function openWeatherModal() {
