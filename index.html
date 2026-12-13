@@ -3306,6 +3306,13 @@ function closeEditRateModal() {
   }
 }
 
+
+// 取某条记录当时使用的时薪快照（老数据回退到工人工种当前时薪）
+function itemRate(it, worker) {
+  if (it && typeof it.rateUsed === 'number') return it.rateUsed;
+  return worker ? num(worker.hourlyRate) : 0;
+}
+
 function saveWorkerRate() {
   if (!editingWorkerId) return;
   var newRate = Number(document.getElementById('edit-worker-rate').value) || 0;
@@ -3319,30 +3326,19 @@ function saveWorkerRate() {
     if (!worker) { toast('工人不存在'); return; }
 
     var workerName = worker.name;
-    worker.hourlyRate = num(newRate);
+    var oldRate = num(worker.hourlyRate);
 
+    // 只改工人时薪，不动任何历史记录的工资
+    worker.hourlyRate = num(newRate);
     idbPut('workers', worker).then(function () {
-      return idbGetAll('dayRecords', 'ledgerId', currentLedger.id);
-    }).then(function (records) {
-      var tasks = [];
-      for (var j = 0; j < records.length; j++) {
-        var rec = records[j];
-        var items = rec.items || [];
-        var changed = false;
-        for (var k = 0; k < items.length; k++) {
-          if (items[k].workerId === editingWorkerId) {
-            items[k].wage = num(items[k].hours * newRate);
-            changed = true;
-          }
-        }
-        if (changed) tasks.push(idbPut('dayRecords', rec));
-      }
-      return Promise.all(tasks);
-    }).then(function () {
       closeEditRateModal();
       loadWorkersThenRenderAll();
-      renderManageBody();   // 管理弹窗实时刷新时薪
-      toast('已更新「' + workerName + '」时薪为 ' + num(newRate) + ' 元/小时，历史工资已重算');
+      renderManageBody();
+      if (oldRate === num(newRate)) {
+        toast('时薪未变化');
+      } else {
+        toast('已更新「' + workerName + '」时薪为 ' + num(newRate) + ' 元/小时（历史工资保持不变）');
+      }
     });
   });
 }
@@ -3618,6 +3614,17 @@ function openSettleModal() {
         '<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;padding:6px 0 0;border-top:1px solid var(--border);margin-top:4px;color:var(--text)">' +
           '<span>应结工资合计</span><span style="color:#dc2626">' + num(sumSettle) + ' 元</span>' +
         '</div>' +
+        // 进度款收入与资金盈亏
+        (incomeTotal > 0
+          ? '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-3);padding:6px 0 3px;border-top:1px dashed var(--border);margin-top:6px">' +
+              '<span>进度款收入</span><span style="color:#dc2626;font-weight:600">' + num(incomeTotal) + ' 元</span>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;padding:3px 0">' +
+              '<span>' + (incomeTotal - sumSettle >= 0 ? '结余' : '还差') + '</span>' +
+              '<span style="color:' + (incomeTotal - sumSettle >= 0 ? '#16a34a' : '#dc2626') + '">' +
+                num(Math.abs(incomeTotal - sumSettle)) + ' 元</span>' +
+            '</div>'
+          : '') +
       '</div>';
     }
     document.getElementById('settle-body').innerHTML = html;
@@ -3774,14 +3781,16 @@ function editItemField(recId, workerId, field, from) {
     if (isNaN(nv) || nv < 0) { toast('请输入有效的非负数'); return; }
 
     if (isHours) {
-      // 修改工时后，按当前时薪重新计算工资
+      // 修改工时后，按【记录当时的时薪】重算工资，不用现今时薪
       idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
-        var rate = 0;
+        var worker = null;
         for (var k = 0; k < workers.length; k++) {
-          if (workers[k].id === workerId) { rate = workers[k].hourlyRate; break; }
+          if (workers[k].id === workerId) { worker = workers[k]; break; }
         }
+        var rate = itemRate(it, worker);
         it.hours = num(nv);
         it.wage = num(nv * rate);
+        it.rateUsed = rate;
         idbPut('dayRecords', rec).then(function () {
           refreshAfterEdit();
           toast('已更新工时');
@@ -3901,7 +3910,8 @@ function ddAddHours() {
     }
     if (!worker) { toast('工人不存在'); return; }
 
-    var wage = num(hours * worker.hourlyRate);
+    var rateNow = num(worker.hourlyRate);
+    var wage = num(hours * rateNow);
 
     // 读取工种下拉框选中的工种（临时覆盖）
     var typeSel = document.getElementById('dd-worker-select-worktype');
@@ -3920,7 +3930,8 @@ function ddAddHours() {
         for (var j = 0; j < rec.items.length; j++) {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].hours = num(rec.items[j].hours + hours);
-            rec.items[j].wage = num(rec.items[j].hours * worker.hourlyRate);
+            rec.items[j].rateUsed = rateNow;
+            rec.items[j].wage = num(rec.items[j].hours * rateNow);
             rec.items[j].workTypeId = actualWorkTypeId;
             rec.items[j].workTypeName = workTypeName;
             rec.items[j].workerName = nameSnapshot;
@@ -3928,7 +3939,7 @@ function ddAddHours() {
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot });
+        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, rateUsed: rateNow, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('dd-hours-input').value = '';
           renderDayDetail();
@@ -3937,7 +3948,7 @@ function ddAddHours() {
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: ddDate, progressIncome: 0,
-          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot }]
+          items: [{ workerId: workerId, hours: num(hours), wage: wage, rateUsed: rateNow, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('dd-hours-input').value = '';
           renderDayDetail();
@@ -4061,6 +4072,19 @@ function ddDeleteItem(recId, workerId) {
 }
 
 /* ==================== 主界面记工时/借支/收入 ==================== */
+
+/* ==================== 写入串行队列（防止连点丢数据） ==================== */
+var WRITE_CHAIN = Promise.resolve();
+function serialWrite(fn) {
+  var run = WRITE_CHAIN.then(function () {
+    return new Promise(function (resolve) {
+      fn(resolve);
+    });
+  }).catch(function () {});
+  WRITE_CHAIN = run;
+  return run;
+}
+
 function addHoursRecord() {
   var workerId = document.getElementById('worker-select-hours').value;
   var hours = Number(document.getElementById('hours-input').value);
@@ -4074,7 +4098,8 @@ function addHoursRecord() {
     }
     if (!worker) { toast('工人不存在'); return; }
 
-    var wage = num(hours * worker.hourlyRate);
+    var rateNow = num(worker.hourlyRate);
+    var wage = num(hours * rateNow);
     var date = document.getElementById('rec-date').value || todayStr();
 
     // 读取工种下拉框选中的工种（临时覆盖）
@@ -4088,14 +4113,16 @@ function addHoursRecord() {
     var actualWorkTypeId = selWorkTypeId || '';   // 工种只取自记录时的选择，不与工人绑定
     var nameSnapshot = worker.name;
 
-    getDayRecord(date, function (rec) {
+    serialWrite(function (done) {
+  getDayRecord(date, function (rec) {
       if (rec) {
         rec.items = rec.items || [];
         var found = false;
         for (var j = 0; j < rec.items.length; j++) {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].hours = num(rec.items[j].hours + hours);
-            rec.items[j].wage = num(rec.items[j].hours * worker.hourlyRate);
+            rec.items[j].rateUsed = rateNow;
+            rec.items[j].wage = num(rec.items[j].hours * rateNow);
             rec.items[j].workTypeId = actualWorkTypeId;
             rec.items[j].workTypeName = workTypeName;
             rec.items[j].workerName = nameSnapshot;
@@ -4103,23 +4130,26 @@ function addHoursRecord() {
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot });
+        if (!found) rec.items.push({ workerId: workerId, hours: num(hours), wage: wage, rateUsed: rateNow, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('hours-input').value = '';
           loadWorkersThenRenderAll();
           toast('已记录 ' + worker.name + ' 工时');
+          done();
         });
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: date, progressIncome: 0,
-          items: [{ workerId: workerId, hours: num(hours), wage: wage, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot }]
+          items: [{ workerId: workerId, hours: num(hours), wage: wage, rateUsed: rateNow, advance: 0, workTypeId: actualWorkTypeId, workTypeName: workTypeName, workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('hours-input').value = '';
           loadWorkersThenRenderAll();
           toast('已记录 ' + worker.name + ' 工时');
+          done();
         });
       }
     });
+  });
   });
 }
 
@@ -4139,6 +4169,7 @@ function addAdvanceRecord() {
     var date = document.getElementById('rec-date').value || todayStr();
     var nameSnapshot = worker.name;
 
+    serialWrite(function (done) {
     getDayRecord(date, function (rec) {
       if (rec) {
         rec.items = rec.items || [];
@@ -4155,8 +4186,9 @@ function addAdvanceRecord() {
         if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('adv-input').value = '';
-          renderDayList();
+          loadWorkersThenRenderAll();
           toast('已记录 ' + worker.name + ' 借支');
+          done();
         });
       } else {
         idbPut('dayRecords', {
@@ -4164,12 +4196,14 @@ function addAdvanceRecord() {
           items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('adv-input').value = '';
-          renderDayList();
+          loadWorkersThenRenderAll();
           toast('已记录 ' + worker.name + ' 借支');
+          done();
         });
       }
     });
   });
+    });
 }
 
 function addIncome() {
