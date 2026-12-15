@@ -238,11 +238,9 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 }
 /* 图标 */
 .split-row .ico{
-  width:16px;height:16px;border-radius:50%;flex:0 0 auto;
+  width:16px;height:16px;flex:0 0 auto;
   display:flex;align-items:center;justify-content:center;
-  font-size:9px;line-height:1;
-  background:rgba(255,255,255,.6);
-  box-shadow:0 1px 2px rgba(0,0,0,.07);
+  font-size:12px;line-height:1;
 }
 /* 标签 */
 .split-row .lbl{
@@ -939,7 +937,16 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 <!-- ==================== 工人每日明细弹窗 ==================== -->
 <div class="modal-bg" id="worker-detail-modal">
   <div class="modal" style="max-width:400px;max-height:80vh;display:flex;flex-direction:column">
-    <h3 style="flex:0 0 auto" id="wd-title">工人明细</h3>
+    <h3 style="flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span id="wd-title">工人明细</span>
+      <button class="back" onclick="shareWorkerDetail()" title="截屏分享" style="display:flex;align-items:center;justify-content:center;flex:0 0 auto">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 15V3"/>
+          <path d="M8.5 6.5L12 3l3.5 3.5"/>
+          <path d="M6 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1"/>
+        </svg>
+      </button>
+    </h3>
     <div id="wd-body" style="flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-bottom:12px"></div>
     <div class="modal-actions" style="flex:0 0 auto">
       <button class="btn-sm gray" onclick="closeWorkerDetail()">关闭</button>
@@ -2765,10 +2772,15 @@ function drawMinutelyChart(d) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
 
-  // 主题色
+  // 主题色（深色主题用更亮、更饱和的蓝色，提升对比度）
   var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  var axisColor = isDark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.08)';
-  var textColor = isDark ? '#8b93a1' : '#9ca3af';
+  var axisColor = isDark ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.08)';
+  var textColor = isDark ? '#a8b0bd' : '#9ca3af';
+  var probFill = isDark ? 'rgba(125,211,252,.22)' : 'rgba(56,189,248,.16)';
+  var probStroke = isDark ? 'rgba(186,230,253,.75)' : 'rgba(56,189,248,.55)';
+  var barTop = isDark ? '#60c8ff' : '#3b82f6';
+  var barBottom = isDark ? '#2563eb' : '#93c5fd';
+  var barGlow = isDark ? 'rgba(96,200,255,.35)' : 'rgba(0,0,0,0)';
 
   var padL = 22, padR = 6, padT = 8, padB = 14;
   var plotW = cssW - padL - padR;
@@ -2803,8 +2815,18 @@ function drawMinutelyChart(d) {
     }
     ctx.lineTo(xAt(n - 1), padT + plotH);
     ctx.closePath();
-    ctx.fillStyle = isDark ? 'rgba(56,189,248,.13)' : 'rgba(56,189,248,.16)';
+    ctx.fillStyle = probFill;
     ctx.fill();
+    // 概率曲线轮廓，深色下更清晰
+    ctx.strokeStyle = probStroke;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (var i2b = 0; i2b < n; i2b++) {
+      var pv2 = Math.max(0, Math.min(100, probs[i2b] || 0));
+      var px2 = xAt(i2b), py2 = padT + plotH - (pv2 / 100) * plotH;
+      if (i2b === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+    }
+    ctx.stroke();
   }
 
   // 降水柱状图
@@ -2816,10 +2838,16 @@ function drawMinutelyChart(d) {
     var by = yAt(v);
     var bh = padT + plotH - by;
     var grad = ctx.createLinearGradient(0, by, 0, padT + plotH);
-    grad.addColorStop(0, '#3b82f6');
-    grad.addColorStop(1, '#93c5fd');
+    grad.addColorStop(0, barTop);
+    grad.addColorStop(1, barBottom);
+    // 深色主题：柱子顶部轻微发光
+    if (isDark) {
+      ctx.shadowColor = barGlow;
+      ctx.shadowBlur = 6;
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(bx, by, barW, bh);
+    if (isDark) { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; }
   }
 
   // 坐标轴说明
@@ -3212,6 +3240,105 @@ function renderPie(workers, records) {
 }
 
 /* ==================== 工人每日明细 ==================== */
+
+/* ==================== 工人每日明细：分享截图 ==================== */
+function shareWorkerDetail() {
+  if (!currentLedger) return;
+  if (typeof html2canvas === 'undefined') {
+    toast('截图组件未加载，请检查网络后重试');
+    return;
+  }
+  if (!window.lastWorkerDetail) {
+    toast('请先打开工人明细');
+    return;
+  }
+
+  var wd = window.lastWorkerDetail;   // {worker, days}
+  var worker = wd.worker;
+  var days = wd.days || [];
+
+  toast('正在生成截图…');
+
+  // 构造一张离屏的完整明细卡片（不受滚动容器高度限制）
+  var wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;left:-9999px;top:0;width:360px;padding:16px;' +
+    'background:#ffffff;font-family:-apple-system,system-ui,sans-serif;box-sizing:border-box';
+
+  var title = worker.name + ' 的每日明细';
+  var html = '';
+  html += '<div style="font-size:17px;font-weight:700;color:#1f2937;margin-bottom:10px">' + escapeHtml(title) + '</div>';
+
+  if (days.length === 0) {
+    html += '<div style="padding:20px 0;text-align:center;color:#9ca3af;font-size:13px">暂无记录</div>';
+  } else {
+    var totalH = 0, totalA = 0, totalWage = 0;
+    html += '<div style="display:grid;grid-template-columns:82px 1fr 1fr 1fr;column-gap:4px;' +
+      'padding:6px 0;border-bottom:1px solid #e5e7eb;font-size:11px;color:#9ca3af">' +
+      '<span>日期</span><span style="text-align:right">工时</span><span style="text-align:right">工资</span><span style="text-align:right">借支</span>' +
+      '</div>';
+
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i];
+      totalH += num(d.hours);
+      totalWage += num(d.wage);
+      totalA += num(d.advance);
+      html += '<div style="display:grid;grid-template-columns:82px 1fr 1fr 1fr;column-gap:4px;align-items:center;' +
+        'padding:8px 0;border-bottom:1px solid #f5f6f8;font-size:13px">' +
+        '<span style="color:#6b7280;font-size:12px">' + d.date + '</span>' +
+        '<span style="text-align:right;color:#f59e0b;font-variant-numeric:tabular-nums">' + (d.hours > 0 ? num(d.hours) : '—') + '</span>' +
+        '<span style="text-align:right;color:#2563eb;font-variant-numeric:tabular-nums">' + (d.wage > 0 ? num(d.wage) : '—') + '</span>' +
+        '<span style="text-align:right;color:#16a34a;font-variant-numeric:tabular-nums">' + (d.advance > 0 ? num(d.advance) : '—') + '</span>' +
+        '</div>';
+    }
+
+    // 合计
+    html += '<div style="display:grid;grid-template-columns:82px 1fr 1fr 1fr;column-gap:4px;align-items:center;' +
+      'padding:10px 0;margin-top:2px;border-top:1px dashed #e5e9f0;font-size:13px;font-weight:600">' +
+      '<span style="color:#6b7280;font-size:12px">合计</span>' +
+      '<span style="text-align:right;color:#f59e0b">' + num(totalH) + '</span>' +
+      '<span style="text-align:right;color:#2563eb">' + num(totalWage) + '</span>' +
+      '<span style="text-align:right;color:#16a34a">' + num(totalA) + '</span>' +
+      '</div>';
+
+    // 应结
+    html += '<div style="display:flex;justify-content:space-between;align-items:center;' +
+      'padding:10px 0;border-top:1px solid #e5e9f0;margin-top:2px;font-size:15px;font-weight:700">' +
+      '<span style="color:#374151">应结</span>' +
+      '<span style="color:#dc2626">' + num(totalWage - totalA) + ' 元</span>' +
+      '</div>';
+  }
+
+  wrap.innerHTML = html;
+  document.body.appendChild(wrap);
+
+  html2canvas(wrap, {
+    backgroundColor: '#ffffff',
+    scale: Math.min(window.devicePixelRatio || 2, 3),
+    useCORS: true,
+    logging: false
+  }).then(function (canvas) {
+    document.body.removeChild(wrap);
+
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast('截图失败'); return; }
+      var fileName = worker.name + '_每日明细_' + todayStr() + '.png';
+      var file = null;
+      try { file = new File([blob], fileName, { type: 'image/png' }); } catch (e) {}
+
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: title }).catch(function () {
+          downloadBlob(blob, fileName);
+        });
+      } else {
+        downloadBlob(blob, fileName);
+      }
+    }, 'image/png');
+  }).catch(function (err) {
+    if (wrap.parentNode) document.body.removeChild(wrap);
+    toast('截图失败：' + (err && err.message ? err.message : '未知错误'));
+  });
+}
+
 function openWorkerDetail(workerId) {
   if (!currentLedger) return;
   Promise.all([
@@ -3243,6 +3370,8 @@ function openWorkerDetail(workerId) {
     days.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
 
     document.getElementById('wd-title').textContent = worker.name + ' 的每日明细';
+    // 缓存明细数据，供截图分享使用
+    window.lastWorkerDetail = { worker: worker, days: days };
 
     var html = '';
     if (days.length === 0) {
