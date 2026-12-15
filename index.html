@@ -266,7 +266,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 /* ===== 工人每日明细：网格列对齐 ===== */
 .wd-grid{
   display:grid;
-  grid-template-columns:82px 1fr 1fr 1fr;
+  grid-template-columns:78px 1fr 1fr 1fr 1fr;
   align-items:center;
   column-gap:4px;
   padding:9px 0;
@@ -3284,9 +3284,9 @@ function shareWorkerDetail() {
     html += '<div style="padding:20px 0;text-align:center;color:#9ca3af;font-size:13px">暂无记录</div>';
   } else {
     var totalH = 0, totalA = 0, totalWage = 0;
-    html += '<div style="display:grid;grid-template-columns:82px 1fr 1fr 1fr;column-gap:4px;' +
+    html += '<div style="display:grid;grid-template-columns:78px 1fr 1fr 1fr 1fr;column-gap:4px;' +
       'padding:6px 0;border-bottom:1px solid #e5e7eb;font-size:11px;color:#9ca3af">' +
-      '<span>日期</span><span style="text-align:right">工时</span><span style="text-align:right">工资</span><span style="text-align:right">借支</span>' +
+      '<span>日期</span><span style="text-align:right">工时</span><span style="text-align:right">时薪</span><span style="text-align:right">工资</span><span style="text-align:right">借支</span>' +
       '</div>';
 
     for (var i = 0; i < days.length; i++) {
@@ -3294,20 +3294,22 @@ function shareWorkerDetail() {
       totalH += num(d.hours);
       totalWage += num(d.wage);
       totalA += num(d.advance);
-      html += '<div style="display:grid;grid-template-columns:82px 1fr 1fr 1fr;column-gap:4px;align-items:center;' +
+      html += '<div style="display:grid;grid-template-columns:78px 1fr 1fr 1fr 1fr;column-gap:4px;align-items:center;' +
         'padding:8px 0;border-bottom:1px solid #f5f6f8;font-size:13px">' +
         '<span style="color:#6b7280;font-size:12px">' + d.date + '</span>' +
         '<span style="text-align:right;color:#f59e0b;font-variant-numeric:tabular-nums">' + (d.hours > 0 ? num(d.hours) : '—') + '</span>' +
+        '<span style="text-align:right;color:#7c3aed;font-variant-numeric:tabular-nums">' + (d.rate > 0 ? num(d.rate) : '—') + '</span>' +
         '<span style="text-align:right;color:#2563eb;font-variant-numeric:tabular-nums">' + (d.wage > 0 ? num(d.wage) : '—') + '</span>' +
-        '<span style="text-align:right;color:#16a34a;font-variant-numeric:tabular-nums">' + (d.advance > 0 ? num(d.advance) : '—') + '</span>' +
+        '<span style="text-align:right;color:#16a34a;font-variant-numeric:tabular-nums">' + (d.advance > 0 ? num(d.advance) : '') + '</span>' +
         '</div>';
     }
 
     // 合计
-    html += '<div style="display:grid;grid-template-columns:82px 1fr 1fr 1fr;column-gap:4px;align-items:center;' +
+    html += '<div style="display:grid;grid-template-columns:78px 1fr 1fr 1fr 1fr;column-gap:4px;align-items:center;' +
       'padding:10px 0;margin-top:2px;border-top:1px dashed #e5e9f0;font-size:13px;font-weight:600">' +
       '<span style="color:#6b7280;font-size:12px">合计</span>' +
       '<span style="text-align:right;color:#f59e0b">' + num(totalH) + '</span>' +
+      '<span style="text-align:right;color:#9ca3af">—</span>' +
       '<span style="text-align:right;color:#2563eb">' + num(totalWage) + '</span>' +
       '<span style="text-align:right;color:#16a34a">' + num(totalA) + '</span>' +
       '</div>';
@@ -3373,7 +3375,9 @@ function openWorkerDetail(workerId) {
       var items = rec.items || [];
       for (var k = 0; k < items.length; k++) {
         if (items[k].workerId === workerId) {
-          days.push({ date: rec.date, hours: num(items[k].hours), wage: num(items[k].wage), advance: num(items[k].advance) });
+          // 当天时薪：优先用记录时的时薪快照，老数据兜底用工人当前时薪
+          var rate = (typeof items[k].rateUsed === 'number') ? items[k].rateUsed : num(worker.hourlyRate);
+          days.push({ date: rec.date, hours: num(items[k].hours), wage: num(items[k].wage), advance: num(items[k].advance), rate: rate });
           totalWage += num(items[k].wage);
           break;
         }
@@ -3394,6 +3398,7 @@ function openWorkerDetail(workerId) {
       html += '<div class="wd-grid" style="padding:6px 0;border-bottom:1px solid var(--border)">' +
         '<span class="c-date wd-c-h">日期</span>' +
         '<span class="c-num wd-c-h">工时</span>' +
+        '<span class="c-num wd-c-h">时薪</span>' +
         '<span class="c-num wd-c-h">工资</span>' +
         '<span class="c-num wd-c-h">借支</span>' +
         '</div>';
@@ -3404,21 +3409,23 @@ function openWorkerDetail(workerId) {
         html += '<div class="wd-grid">' +
           '<span class="c-date">' + d.date + '</span>' +
           '<span class="c-num" style="color:#f59e0b">' + (d.hours > 0 ? num(d.hours) : '—') + '</span>' +
+          '<span class="c-num" style="color:#7c3aed">' + (d.rate > 0 ? num(d.rate) : '—') + '</span>' +
           '<span class="c-num" style="color:#2563eb">' + (d.wage > 0 ? num(d.wage) : '—') + '</span>' +
-          '<span class="c-num" style="color:#16a34a">' + (d.advance > 0 ? num(d.advance) : '—') + '</span>' +
+          '<span class="c-num" style="color:#16a34a">' + (d.advance > 0 ? num(d.advance) : '') + '</span>' +
           '</div>';
       }
       // 合计行
       html += '<div class="wd-grid wd-total">' +
         '<span class="c-date" style="color:var(--text-2)">合计</span>' +
         '<span class="c-num" style="color:#f59e0b">' + num(totalH) + '</span>' +
+        '<span class="c-num" style="color:var(--text-3)">—</span>' +
         '<span class="c-num" style="color:#2563eb">' + num(totalWage) + '</span>' +
         '<span class="c-num" style="color:#16a34a">' + num(totalA) + '</span>' +
         '</div>';
       // 应结行
       html += '<div class="wd-grid wd-settle">' +
         '<span class="c-date" style="color:var(--text)">应结</span>' +
-        '<span class="c-num" style="grid-column:2 / 5;color:#dc2626;font-size:16px">' + num(totalWage - totalA) + ' 元</span>' +
+        '<span class="c-num" style="grid-column:2 / 6;color:#dc2626;font-size:16px">' + num(totalWage - totalA) + ' 元</span>' +
         '</div>';
     }
     document.getElementById('wd-body').innerHTML = html;
