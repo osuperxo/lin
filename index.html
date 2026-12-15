@@ -935,6 +935,18 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 </div>
 
 <!-- ==================== 工人每日明细弹窗 ==================== -->
+
+<!-- ==================== 工种明细弹窗 ==================== -->
+<div class="modal-bg" id="worktype-detail-modal">
+  <div class="modal" style="max-width:420px;max-height:80vh;display:flex;flex-direction:column">
+    <h3 style="flex:0 0 auto" id="wtd-title">工种明细</h3>
+    <div id="wtd-body" style="flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-bottom:12px"></div>
+    <div class="modal-actions" style="flex:0 0 auto">
+      <button class="btn-sm gray" onclick="closeWorkTypeDetail()">关闭</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-bg" id="worker-detail-modal">
   <div class="modal" style="max-width:400px;max-height:80vh;display:flex;flex-direction:column">
     <h3 style="flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -4043,8 +4055,12 @@ function renderDayDetail() {
           hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
           advHtml = '';
         }
+        // 查看模式下，有借支的工人：名字与工时之间居中显示绿点（与今日明细一致）
+        var hasRmb = (!showDetail && num(it.advance) > 0);
+        var rmbTag = hasRmb ? '<span class="rmb" title="有借支"></span>' : '';
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
-          '<span class="rname grow">' + escapeHtml(wname) + '</span>' +
+          '<span class="rname' + (hasRmb ? '' : ' grow') + '">' + escapeHtml(wname) + '</span>' +
+          rmbTag +
           '<div class="rec-nums">' + hoursHtml + advHtml + '</div>' +
           (showDetail ? '<button class="del-x" onclick="ddDeleteItem(\'' + rec.id + '\',\'' + it.workerId + '\')">×</button>' : '<span style="width:16px"></span>') +
           '</div>';
@@ -4613,7 +4629,9 @@ function renderStatWorkType() {
         var tname = keys[m];
         var info = byType[tname];
         var pct = totalHours > 0 ? (info.hours / totalHours * 100).toFixed(1) : '0.0';
-        listHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f7f8fa;font-size:14px">' +
+        // onclick 里传原始名称（转义 JS 字符串），显示时才用 escapeHtml
+        var safeArg = String(tname).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        listHtml += '<div onclick="openWorkTypeDetail(\'' + safeArg + '\')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f7f8fa;font-size:14px;cursor:pointer">' +
           '<span style="font-weight:600">' + escapeHtml(tname) + '</span>' +
           '<span>' +
             '<span style="color:#f59e0b;font-weight:600">' + num(info.hours) + ' 小时</span>' +
@@ -4624,6 +4642,132 @@ function renderStatWorkType() {
     }
     document.getElementById('stat-worktype-list').innerHTML = listHtml;
   });
+}
+
+
+/* ==================== 工种明细 ==================== */
+function openWorkTypeDetail(typeName) {
+  if (!currentLedger) return;
+  Promise.all([
+    idbGetAll('workers', 'ledgerId', currentLedger.id),
+    idbGetAll('dayRecords', 'ledgerId', currentLedger.id)
+  ]).then(function (res) {
+    var workers = res[0];
+    var records = res[1];
+
+    var wmap = {};
+    for (var i = 0; i < workers.length; i++) wmap[workers[i].id] = workers[i];
+
+    // 收集该工种的所有记录行：{date, workerId, workerName, hours, wage, advance}
+    var rows = [];
+    var totalHours = 0, totalWage = 0, totalAdvance = 0;
+    var workerSet = {};
+
+    for (var j = 0; j < records.length; j++) {
+      var rec = records[j];
+      var items = rec.items || [];
+      for (var k = 0; k < items.length; k++) {
+        var it = items[k];
+        var h = num(it.hours);
+        if (h <= 0) continue;
+        var name = (it.workTypeName && String(it.workTypeName).trim()) ? it.workTypeName.trim() : '未分类';
+        if (name !== typeName) continue;
+
+        var w = wmap[it.workerId];
+        var wname = (it.workerName && it.workerName.trim()) ? it.workerName : (w ? w.name : '已删除工人');
+        rows.push({
+          date: rec.date,
+          workerId: it.workerId,
+          workerName: wname,
+          hours: h,
+          wage: num(it.wage),
+          advance: num(it.advance),
+          color: w ? w.color : '#c0c8d4'
+        });
+        totalHours += h;
+        totalWage += num(it.wage);
+        totalAdvance += num(it.advance);
+        workerSet[it.workerId] = true;
+      }
+    }
+
+    // 按日期升序（最近在最上）
+    rows.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return b.hours - a.hours;
+    });
+
+    document.getElementById('wtd-title').textContent = typeName + ' 的明细';
+
+    var body = document.getElementById('wtd-body');
+    var html = '';
+
+    // 汇总
+    html += '<div style="display:flex;gap:10px;margin-bottom:10px">' +
+      '<div style="flex:1;background:var(--divider);border-radius:8px;padding:8px 10px;text-align:center">' +
+        '<div style="font-size:11px;color:var(--text-3)">参与人数</div>' +
+        '<div style="font-size:16px;font-weight:700;color:#7c3aed">' + Object.keys(workerSet).length + '</div>' +
+      '</div>' +
+      '<div style="flex:1;background:var(--divider);border-radius:8px;padding:8px 10px;text-align:center">' +
+        '<div style="font-size:11px;color:var(--text-3)">总工时</div>' +
+        '<div style="font-size:16px;font-weight:700;color:#f59e0b">' + num(totalHours) + '</div>' +
+      '</div>' +
+      '<div style="flex:1;background:var(--divider);border-radius:8px;padding:8px 10px;text-align:center">' +
+        '<div style="font-size:11px;color:var(--text-3)">总工资</div>' +
+        '<div style="font-size:16px;font-weight:700;color:#2563eb">' + num(totalWage) + '</div>' +
+      '</div>' +
+      '</div>';
+
+    if (totalAdvance > 0) {
+      html += '<div class="sum-bar green-bg" style="margin-bottom:10px"><span>借支合计 <b>' + num(totalAdvance) + '</b></span></div>';
+    }
+
+    if (rows.length === 0) {
+      html += '<div class="hint" style="text-align:center;padding:16px 0">暂无记录</div>';
+    } else {
+      // 按日期分组
+      var byDate = {};
+      var dates = [];
+      for (var r = 0; r < rows.length; r++) {
+        var d = rows[r].date;
+        if (!byDate[d]) { byDate[d] = []; dates.push(d); }
+        byDate[d].push(rows[r]);
+      }
+
+      for (var di = 0; di < dates.length; di++) {
+        var date = dates[di];
+        var list = byDate[date];
+        var dayTotal = 0;
+        for (var li = 0; li < list.length; li++) dayTotal += list[li].hours;
+
+        html += '<div style="margin-bottom:10px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;' +
+          'border-bottom:1px solid var(--border);margin-bottom:6px">' +
+            '<b style="font-size:13px;color:var(--text-2)">' + date + '</b>' +
+            '<span style="font-size:12px;color:#f59e0b;font-weight:600">' + num(dayTotal) + ' 小时</span>' +
+          '</div>';
+
+        for (var li2 = 0; li2 < list.length; li2++) {
+          var row = list[li2];
+          html += '<div class="rec-line" style="border-left:3px solid ' + row.color +
+            ';background:' + hexToRgba(row.color, 0.08) + ';padding-left:8px">' +
+            '<span class="rname grow">' + escapeHtml(row.workerName) + '</span>' +
+            '<div class="rec-nums">' +
+              '<span class="rval">' + num(row.hours) + '小时</span>' +
+            '</div>' +
+            '</div>';
+        }
+        html += '</div>';
+      }
+    }
+
+    body.innerHTML = html;
+    document.getElementById('worktype-detail-modal').classList.add('show');
+  });
+}
+
+function closeWorkTypeDetail() {
+  document.getElementById('worktype-detail-modal').classList.remove('show');
 }
 
 /* ==================== 日历页 ==================== */
