@@ -3175,7 +3175,6 @@ function renderPie(workers, records) {
   var combined = [];
   for (var k = 0; k < workers.length; k++) {
     var w = workers[k];
-    if (w.offSite) continue;   // 已退场工人不在工时分布（饼图与工人列表）中显示
     var h = totals[w.id] || 0;
     if (h > 0) combined.push({ name: w.name, hours: h, color: w.color, workerId: w.id });
   }
@@ -3781,7 +3780,7 @@ function openSettleModal() {
 
     var stat = {};
     for (var i = 0; i < workers.length; i++) {
-      stat[workers[i].id] = { name: workers[i].name, hours: 0, wage: 0, advance: 0, color: workers[i].color, offSite: !!workers[i].offSite };
+      stat[workers[i].id] = { name: workers[i].name, hours: 0, wage: 0, advance: 0, color: workers[i].color };
     }
     var incomeTotal = 0;
     for (var j = 0; j < records.length; j++) {
@@ -3823,7 +3822,7 @@ function openSettleModal() {
         var color = p.color || '#c0c8d4';
         html += '<div style="padding:10px 0 10px 8px;border-bottom:1px solid var(--divider);border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.06) + ';border-radius:6px;margin-bottom:4px">' +
           '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
-            '<b style="font-size:15px">' + escapeHtml(p.name) + (p.offSite ? '<span class="mg-off-tag">已退场</span>' : '') + '</b>' +
+            '<b style="font-size:15px">' + escapeHtml(p.name) + '</b>' +
             '<b style="font-size:15px;color:#dc2626">' + num(settle) + ' 元</b>' +
           '</div>' +
           '<div style="display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:4px">' +
