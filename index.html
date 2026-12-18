@@ -3700,7 +3700,7 @@ function toggleWorkerSite(workerId) {
     if (!worker) { toast('工人不存在'); return; }
     var isOff = !!worker.offSite;
     if (!isOff) {
-      if (!confirm('确定让「' + worker.name + '」退场吗？\n\n退场后：\n· 不在工时分布（饼图与工人列表）中显示\n· 记工时 / 记借支 选不到该工人\n· 历史记录保留，返场后恢复')) return;
+      if (!confirm('确定让「' + worker.name + '」退场吗？\n\n退场后：\n· 记工时 / 记借支 选不到该工人\n· 其余信息照常显示\n· 历史记录保留，返场后恢复')) return;
     }
     worker.offSite = !isOff;
     idbPut('workers', worker).then(function () {
