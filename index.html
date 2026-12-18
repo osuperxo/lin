@@ -427,6 +427,20 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   cursor:pointer;display:flex;align-items:center;justify-content:center;
 }
 .mg-del:active{background:rgba(220,38,38,.2)}
+/* 退场 / 返场 */
+.mg-site{
+  flex:0 0 auto;padding:4px 8px;border-radius:8px;border:none;cursor:pointer;
+  font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;
+  background:rgba(107,114,128,.14);color:var(--text-2);
+}
+.mg-site.back{background:rgba(22,163,74,.14);color:#16a34a}
+.mg-site:active{opacity:.6}
+.mg-item.off{opacity:.55}
+.mg-off-tag{
+  font-size:10px;font-weight:600;color:var(--text-3);
+  background:var(--divider);border-radius:6px;padding:1px 5px;margin-left:5px;
+  white-space:nowrap;flex:0 0 auto;
+}
 .mg-add-row{display:flex;gap:8px;margin-top:10px}
 .mg-empty{
   padding:16px;text-align:center;font-size:13px;color:var(--text-3);
@@ -3073,6 +3087,7 @@ function renderWorkerSelects(workers, records) {
 
   var html = '<option value="">选择工人</option>';
   for (var i = 0; i < sorted.length; i++) {
+    if (sorted[i].offSite) continue;   // 已退场工人不出现在记工时/记借支
     html += '<option value="' + sorted[i].id + '" data-color="' + (sorted[i].color || '#c0c8d4') + '">' + escapeHtml(sorted[i].name) + '</option>';
   }
   selH.innerHTML = html;
@@ -3085,6 +3100,7 @@ function renderDDWorkerSelects(workers) {
   var selA = document.getElementById('dd-worker-select-adv');
   var html = '<option value="">选择工人</option>';
   for (var i = 0; i < workers.length; i++) {
+    if (workers[i].offSite) continue;   // 已退场工人不出现在记工时/记借支
     html += '<option value="' + workers[i].id + '" data-color="' + (workers[i].color || '#c0c8d4') + '">' + escapeHtml(workers[i].name) + '</option>';
   }
   selH.innerHTML = html;
@@ -3159,6 +3175,7 @@ function renderPie(workers, records) {
   var combined = [];
   for (var k = 0; k < workers.length; k++) {
     var w = workers[k];
+    if (w.offSite) continue;   // 已退场工人不在工时分布（饼图与工人列表）中显示
     var h = totals[w.id] || 0;
     if (h > 0) combined.push({ name: w.name, hours: h, color: w.color, workerId: w.id });
   }
@@ -3565,7 +3582,13 @@ function renderManageBody() {
     // ===== 工人 =====
     html += '<div class="mg-sec">' +
       '<div class="mg-sec-head">' +
-        '<div class="mg-sec-title">工人 <span class="mg-count">' + workers.length + '</span></div>' +
+        '<div class="mg-sec-title">工人 <span class="mg-count">' + workers.length + '</span>' +
+          (function () {
+            var offN = 0;
+            for (var oi = 0; oi < workers.length; oi++) if (workers[oi].offSite) offN++;
+            return offN > 0 ? '<span style="font-size:11px;font-weight:400;color:var(--text-3);margin-left:4px">在场 ' + (workers.length - offN) + ' · 已退场 ' + offN + '</span>' : '';
+          })() +
+        '</div>' +
       '</div>';
 
     if (workers.length === 0) {
@@ -3577,14 +3600,17 @@ function renderManageBody() {
         var wc = w.color || '#c0c8d4';
         var nm = (w.name || '').trim();
         var initial = nm ? nm.charAt(nm.length - 1) : '?';   // 取名字最后一个字
-        html += '<div class="mg-item">' +
+        var isOff = !!w.offSite;
+        html += '<div class="mg-item' + (isOff ? ' off' : '') + '">' +
           '<div class="mg-avatar" style="background:' + wc + '">' + escapeHtml(initial) + '</div>' +
           '<div class="mg-main">' +
             '<div class="mg-row1">' +
               '<span class="mg-name" onclick="renameWorker(\'' + w.id + '\')" title="点击改名">' + escapeHtml(w.name) + '</span>' +
+              (isOff ? '<span class="mg-off-tag">已退场</span>' : '') +
               '<span class="mg-rate" onclick="editWorkerRateFromManage(\'' + w.id + '\')" title="点击修改时薪">' + num(w.hourlyRate) + '元/时</span>' +
             '</div>' +
           '</div>' +
+          '<button class="mg-site' + (isOff ? ' back' : '') + '" onclick="toggleWorkerSite(\'' + w.id + '\')">' + (isOff ? '返场' : '退场') + '</button>' +
           '<button class="mg-del" onclick="deleteWorker(\'' + w.id + '\')">×</button>' +
         '</div>';
       }
@@ -3667,6 +3693,25 @@ function editWorkerRateFromManage(workerId) {
   openEditRateModal(workerId);
 }
 
+function toggleWorkerSite(workerId) {
+  if (isCurrentLedgerArchived()) { toast('该账本已归档，无法编辑'); return; }
+  idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
+    var worker = null;
+    for (var i = 0; i < workers.length; i++) if (workers[i].id === workerId) { worker = workers[i]; break; }
+    if (!worker) { toast('工人不存在'); return; }
+    var isOff = !!worker.offSite;
+    if (!isOff) {
+      if (!confirm('确定让「' + worker.name + '」退场吗？\n\n退场后：\n· 不在工时分布（饼图与工人列表）中显示\n· 记工时 / 记借支 选不到该工人\n· 历史记录保留，返场后恢复')) return;
+    }
+    worker.offSite = !isOff;
+    idbPut('workers', worker).then(function () {
+      renderManageBody();
+      loadWorkersThenRenderAll();
+      toast(isOff ? ('「' + worker.name + '」已返场') : ('「' + worker.name + '」已退场'));
+    });
+  });
+}
+
 function deleteWorker(workerId) {
   idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
     var worker = null;
@@ -3736,7 +3781,7 @@ function openSettleModal() {
 
     var stat = {};
     for (var i = 0; i < workers.length; i++) {
-      stat[workers[i].id] = { name: workers[i].name, hours: 0, wage: 0, advance: 0, color: workers[i].color };
+      stat[workers[i].id] = { name: workers[i].name, hours: 0, wage: 0, advance: 0, color: workers[i].color, offSite: !!workers[i].offSite };
     }
     var incomeTotal = 0;
     for (var j = 0; j < records.length; j++) {
@@ -3778,7 +3823,7 @@ function openSettleModal() {
         var color = p.color || '#c0c8d4';
         html += '<div style="padding:10px 0 10px 8px;border-bottom:1px solid var(--divider);border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.06) + ';border-radius:6px;margin-bottom:4px">' +
           '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
-            '<b style="font-size:15px">' + escapeHtml(p.name) + '</b>' +
+            '<b style="font-size:15px">' + escapeHtml(p.name) + (p.offSite ? '<span class="mg-off-tag">已退场</span>' : '') + '</b>' +
             '<b style="font-size:15px;color:#dc2626">' + num(settle) + ' 元</b>' +
           '</div>' +
           '<div style="display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:4px">' +
@@ -3899,8 +3944,11 @@ function renderDayList() {
       var items = (rec.items || []).slice().sort(function (a, b) {
         return num(b.hours) - num(a.hours);
       });
+      var shownCount = 0;
       for (var j = 0; j < items.length; j++) {
         var it = items[j];
+        // 查看模式下：只有借支没有工时的工人不显示（记录模式仍显示，便于编辑）
+        if (!showDetail && num(it.hours) <= 0) continue;
         var w = wmap[it.workerId];
         var wname = (it.workerName && it.workerName.trim()) ? it.workerName : (w ? w.name : '已删除工人');
         var color = w ? w.color : '#c0c8d4';
@@ -3922,10 +3970,16 @@ function renderDayList() {
           '<div class="rec-nums">' + hoursHtml + advHtml + '</div>' +
           (showDetail ? '<button class="del-x" onclick="deleteItem(\'' + rec.id + '\',\'' + it.workerId + '\')">×</button>' : '<span style="width:16px"></span>') +
           '</div>';
+        shownCount++;
       }
 
       if (showDetail && advSum > 0) {
         html += '<div class="sum-bar green-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>';
+      }
+
+      // 查看模式下若过滤后没有任何工时工人，给出提示
+      if (!showDetail && shownCount === 0) {
+        html = '<div class="hint" style="grid-column:1 / -1">当天没有工时记录</div>';
       }
 
       box.innerHTML = html;
