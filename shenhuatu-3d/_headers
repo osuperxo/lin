@@ -4,5 +4,11 @@
 /model.glb
   Content-Type: model/gltf-binary
 
+/model-skeleton.usdz
+  Content-Type: model/vnd.usdz+zip
+
+/model-skeleton.glb
+  Content-Type: model/gltf-binary
+
 /model-viewer.min.js
   Cache-Control: public, max-age=31536000, immutable

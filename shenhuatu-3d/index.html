@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#e7edf4">
+  <meta name="description" content="110kV GIS配电装置楼外墙深化3D模型，支持Android和iOS浏览器查看与AR。">
   <link rel="icon" href="data:,">
-  <title>深化图 3D 模型</title>
+  <title>110kV GIS配电装置楼 · 外墙深化 3D</title>
   <style>
     :root { color-scheme: light; }
     * { box-sizing: border-box; }
@@ -32,7 +33,7 @@
       position: fixed;
       top: calc(14px + env(safe-area-inset-top));
       left: calc(14px + env(safe-area-inset-left));
-      max-width: min(78vw, 460px);
+      max-width: min(60vw, 440px);
       padding: 10px 14px;
       border: 1px solid rgba(255, 255, 255, .75);
       border-radius: 12px;
@@ -41,6 +42,7 @@
       -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
       pointer-events: none;
+      z-index: 4;
     }
     .hud h1 {
       margin: 0;
@@ -53,6 +55,45 @@
       font-size: 12px;
       line-height: 1.45;
       color: #55647a;
+    }
+    .modes {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
+      display: flex;
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid rgba(255, 255, 255, .75);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .82);
+      box-shadow: 0 6px 24px rgba(30, 64, 120, .12);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      z-index: 6;
+    }
+    .modes button {
+      appearance: none;
+      border: 0;
+      margin: 0;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: transparent;
+      color: #46566c;
+      font: inherit;
+      font-size: 12px;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .modes button.active {
+      background: #2563eb;
+      color: #fff;
+      box-shadow: 0 2px 7px rgba(37, 99, 235, .3);
+    }
+    .modes button:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
     }
     .hint {
       position: fixed;
@@ -79,7 +120,7 @@
     .hint.mobile { display: none; }
     @media (hover: none) and (pointer: coarse) {
       .hint.desktop { display: none; }
-      .hint.mobile { display: block; }
+      .hint.mobile { display: block; bottom: calc(78px + env(safe-area-inset-bottom)); }
     }
     .tip {
       position: fixed;
@@ -109,21 +150,28 @@
       color: #46566c;
       font-size: 14px;
     }
-    @media (max-width: 480px) {
-      .hud { padding: 8px 11px; border-radius: 10px; }
+    @media (max-width: 520px) {
+      .hud { max-width: 55vw; padding: 8px 11px; border-radius: 10px; }
       .hud h1 { font-size: 14px; }
-      .hud p { font-size: 11px; }
+      .hud p { font-size: 10.5px; line-height: 1.4; }
+      .modes { padding: 2px; }
+      .modes button { padding: 6px 10px; font-size: 11px; }
       .hint { font-size: 11px; padding: 7px 11px; }
+      .tip { bottom: calc(120px + env(safe-area-inset-bottom)); }
+    }
+    @media (max-width: 350px) {
+      .hud { max-width: 50vw; }
+      .modes button { padding: 6px 8px; }
     }
   </style>
 </head>
 <body>
   <model-viewer
     id="viewer"
-    src="model.glb"
-    ios-src="model.usdz"
-    poster="preview.png"
-    alt="建筑外墙深化图三维模型，已隐藏外饰面板和砖墙"
+    src="model.glb?v=20261224"
+    ios-src="model.usdz?v=20261224"
+    poster="preview.png?v=20261224"
+    alt="110kV GIS配电装置楼外墙深化三维模型，含12.97米下延承重柱与砖墙"
     camera-controls
     camera-orbit="30deg 70deg 100%"
     touch-action="pan-y"
@@ -139,15 +187,19 @@
 
   <header class="hud">
     <h1>深化图 3D 模型</h1>
-    <p>外饰面板、砖墙已隐藏 · Android / iOS 通用</p>
+    <p id="mode-desc">完整外观 · 12.97m 下延墙柱 · Android / iOS 通用</p>
   </header>
 
+  <div class="modes" role="group" aria-label="模型显示模式">
+    <button type="button" data-mode="full" class="active" aria-pressed="true">外观</button>
+    <button type="button" data-mode="skeleton" aria-pressed="false">骨架</button>
+  </div>
+
   <div class="hint desktop">拖动旋转 · 滚轮缩放 · 右键拖动平移</div>
-  <div class="hint mobile">单指旋转 · 双指缩放 / 平移 · 点 AR 放到实景</div>
+  <div class="hint mobile">单指旋转 · 双指缩放 · 点 AR 放入实景</div>
 
   <div id="http-tip" class="tip" hidden>
-    当前是 HTTP 访问：模型可正常查看；AR 功能需要 HTTPS 页面（或直接用手机打开
-    <b>model.usdz</b> / <b>model.glb</b>）。
+    当前是 HTTP 访问：模型可正常查看；AR 功能需要 HTTPS 页面。
   </div>
 
   <noscript>
@@ -157,15 +209,62 @@
   <script type="module" src="./model-viewer.min.js"></script>
   <script>
     (function () {
+      var modes = {
+        full: {
+          src: 'model.glb?v=20261224',
+          usdz: 'model.usdz?v=20261224',
+          poster: 'preview.png?v=20261224',
+          desc: '完整外观 · 12.97m 下延墙柱 · Android / iOS 通用',
+          alt: '110kV GIS配电装置楼外墙深化三维模型，含12.97米下延承重柱与砖墙'
+        },
+        skeleton: {
+          src: 'model-skeleton.glb?v=20261224',
+          usdz: 'model-skeleton.usdz?v=20261224',
+          poster: 'preview-skeleton.png?v=20261224',
+          desc: '整体骨架 · 隐藏彩钢瓦和收口 · 含12.97m下延',
+          alt: '110kV GIS配电装置楼整体骨架三维模型，含12.97米下延砖墙与承重柱'
+        }
+      };
+      var viewer = document.getElementById('viewer');
+      var desc = document.getElementById('mode-desc');
+      var buttons = Array.prototype.slice.call(document.querySelectorAll('.modes button'));
+
+      function setMode(mode, updateHistory) {
+        var cfg = modes[mode] || modes.full;
+        mode = modes[mode] ? mode : 'full';
+        viewer.setAttribute('src', cfg.src);
+        viewer.setAttribute('ios-src', cfg.usdz);
+        viewer.setAttribute('poster', cfg.poster);
+        viewer.setAttribute('alt', cfg.alt);
+        desc.textContent = cfg.desc;
+        buttons.forEach(function (button) {
+          var active = button.getAttribute('data-mode') === mode;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        if (updateHistory) {
+          var url = window.location.pathname + (mode === 'skeleton' ? '?mode=skeleton' : '');
+          window.history.replaceState(null, '', url);
+        }
+      }
+
+      buttons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          setMode(button.getAttribute('data-mode'), true);
+        });
+      });
+
       if (!window.isSecureContext) {
         document.getElementById('http-tip').hidden = false;
       }
-      var viewer = document.getElementById('viewer');
       viewer.addEventListener('error', function () {
         var tip = document.getElementById('http-tip');
         tip.hidden = false;
-        tip.textContent = '模型加载失败：请确认 model.glb 与本页面在同一目录，且通过本地服务器访问（不要直接双击 index.html）。';
+        tip.textContent = '模型加载失败：请确认页面与 model.glb / model-skeleton.glb 在同一目录，并通过 HTTPS 或本地服务器访问。';
       });
+
+      var initialMode = new URLSearchParams(window.location.search).get('mode') === 'skeleton' ? 'skeleton' : 'full';
+      setMode(initialMode, false);
     })();
   </script>
 </body>
