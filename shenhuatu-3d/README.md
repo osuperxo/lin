@@ -4,24 +4,28 @@
 
 ![手机查看](screenshot-mobile.png)
 
+![无砖墙骨架](screenshot-nobrick.png)
+
 ![手机扫码](qr.png)
 
 ## 直接打开
 
-- 外观 / 骨架切换（推荐）：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261224>
-- 直接进入骨架：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261224&mode=skeleton>
-- 手机扫码打开：`qr.png`（外观）、`qr-skeleton.png`（骨架）
+- 外观 / 骨架 / 无砖墙切换（推荐）：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261224c>
+- 直接进入骨架：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261224c&mode=skeleton>
+- 直接进入无砖墙：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261224c&mode=nobrick>
+- 手机扫码打开：`qr.png`（外观）、`qr-skeleton.png`（骨架）、`qr-nobrick.png`（无砖墙）
 
-GitHub Pages 提供 HTTPS。Android Chrome 和 iPhone Safari 都可以直接打开，不需要安装 App。页面右上角可以在「外观 / 骨架」之间切换。
+GitHub Pages 提供 HTTPS。Android Chrome 和 iPhone Safari 都可以直接打开，不需要安装 App。页面右上角可以在「外观 / 骨架 / 无砖墙」之间切换。
 
 ## 手机查看与 AR
 
 - 普通查看：页面用 WebGL 加载 `model.glb`，Android / iOS 浏览器均可用；竖屏时建筑较长，可横屏或双指放大。
 - Android AR：`webxr` / Google Scene Viewer，使用 `model.glb`。
 - iPhone AR：AR Quick Look，使用 `model.usdz`；iPhone 点击页面里的 AR 按钮即可放入实景。
-- 两个模式各自都有对应的 USDZ，用于 iPhone AR：
+- 三个模式各自都有对应的 USDZ，用于 iPhone AR：
   - 外观：`model.glb` / `model.usdz`
   - 骨架：`model-skeleton.glb` / `model-skeleton.usdz`
+  - 无砖墙：`model-nobrick.glb` / `model-nobrick.usdz`
 
 AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为 HTTPS；本页已使用 HTTPS。
 
@@ -30,7 +34,7 @@ AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为
 - 建筑外包约 36.6 × 11.6 m；模型总高约 22.67 m（含下延部分）。
 - 8 根 600×800 承重柱和全部砖墙自 `±0.000` 向下延伸 **12,970 mm**，底到绝对标高 `0.000`。
 - 12 根 250×300 二次结构柱仍自 `±0.000` 起。
-- 外观模式包含压型彩钢瓦、收口板和四角折角板；骨架模式隐藏彩钢瓦和收口，保留砖墙、承重柱、屋面、龙骨和连接件。
+- 外观模式包含压型彩钢瓦、收口板和四角折角板；骨架模式隐藏彩钢瓦和收口，保留砖墙、承重柱、屋面、龙骨和连接件；无砖墙模式再隐藏 `01_砖墙`，用于单独查看 8 根下延承重柱和框架。
 - 网页模型是当前 `.blend` 的 GLB 导出；Blender 的程序化 Noise/Bump 不会进入 GLB，网页显示的是基础颜色材质。
 
 ## 文件
@@ -43,8 +47,10 @@ AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为
 | `model.usdz` | 外观模型 iPhone AR Quick Look |
 | `model-skeleton.glb` | 骨架模型（约 11 MB） |
 | `model-skeleton.usdz` | 骨架模型 iPhone AR Quick Look |
-| `preview.png` / `preview-skeleton.png` | 加载时显示的海报 |
-| `qr.png` / `qr-skeleton.png` | 手机扫码入口 |
+| `model-nobrick.glb` | 无砖墙模型（约 11 MB） |
+| `model-nobrick.usdz` | 无砖墙模型 iPhone AR Quick Look |
+| `preview.png` / `preview-skeleton.png` / `preview-nobrick.png` | 加载时显示的海报 |
+| `qr.png` / `qr-skeleton.png` / `qr-nobrick.png` | 手机扫码入口 |
 | `start.sh` | 本地 HTTP 预览脚本 |
 
 ## 本地预览
