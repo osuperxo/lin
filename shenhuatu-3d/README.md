@@ -10,9 +10,9 @@
 
 ## 直接打开
 
-- 外观 / 骨架 / 无砖墙切换（推荐）：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226a>
-- 直接进入骨架：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226a&mode=skeleton>
-- 直接进入无砖墙：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226a&mode=nobrick>
+- 外观 / 骨架 / 无砖墙切换（推荐）：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226b>
+- 直接进入骨架：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226b&mode=skeleton>
+- 直接进入无砖墙：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226b&mode=nobrick>
 - 手机扫码打开：`qr.png`（外观）、`qr-skeleton.png`（骨架）、`qr-nobrick.png`（无砖墙）
 
 GitHub Pages 提供 HTTPS。Android Chrome 和 iPhone Safari 都可以直接打开，不需要安装 App。页面右上角可以在「外观 / 骨架 / 无砖墙」之间切换。
@@ -39,6 +39,8 @@ AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为
 - 12 根 250×300 二次结构柱仍自 `±0.000` 起。
 - A轴竖管改为 4m 间距、从中心向两侧排版：共11根（两端角柱 + 中间9根），端部两格各2m；B轴仍13根@3m，短边4+4根，总计32根。
 - 随竖管调整的连接件数量：埋板128块、L形角码128对、M12拉爆512根、M10对穿螺杆256根、铁角码640组、M8钻尾螺丝2560颗。
+- A轴6根二次柱×10道横管交叉处，每处上下各一件L码（共60对/120件）：L1=250、L2=70、长180、厚6；每件2根M12×120平头拉爆，共240根；最下一道锚入底圈梁，其余9道锚入二次柱。
+- 骨架四角横管拼接内角各加1根50×50×5竖向镀锌方管，共4根，长9.05m（-0.15~8.90）。
 - 外观模式包含压型彩钢瓦、收口、四角折角板、女儿墙和蓝白瓷砖下延饰面；骨架模式隐藏彩钢瓦、收口和瓷砖，保留砖墙、柱、圈梁、屋面、龙骨和连接件；无砖墙模式再隐藏 `01_砖墙`，用于单独查看 8 根下延承重柱和框架。
 - 网页模型是当前 `.blend` 的 GLB 导出；Blender 的程序化 Noise/Bump 不会进入 GLB，网页显示的是基础颜色材质。
 
@@ -48,11 +50,11 @@ AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为
 |---|---|
 | `index.html` | 查看器页面（中文界面，含外观/骨架/无砖墙切换和 AR） |
 | `model-viewer.min.js` | 本地打包的 `<model-viewer>`，不依赖外部 CDN |
-| `model.glb` | 外观模型（约 11.6 MB，含蓝白瓷砖饰面） |
+| `model.glb` | 外观模型（约 12.5 MB，含蓝白瓷砖饰面） |
 | `model.usdz` | 外观模型 iPhone AR Quick Look |
-| `model-skeleton.glb` | 骨架模型（约 10.4 MB，含砖墙和圈梁） |
+| `model-skeleton.glb` | 骨架模型（约 11.3 MB，含砖墙和圈梁） |
 | `model-skeleton.usdz` | 骨架模型 iPhone AR Quick Look |
-| `model-nobrick.glb` | 无砖墙模型（约 10.3 MB） |
+| `model-nobrick.glb` | 无砖墙模型（约 11.3 MB） |
 | `model-nobrick.usdz` | 无砖墙模型 iPhone AR Quick Look |
 | `preview.png` / `preview-skeleton.png` / `preview-nobrick.png` | 加载时显示的海报 |
 | `qr.png` / `qr-skeleton.png` / `qr-nobrick.png` | 手机扫码入口 |
