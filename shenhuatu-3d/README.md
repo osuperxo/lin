@@ -10,22 +10,22 @@
 
 ## 直接打开
 
-- 外观 / 骨架 / 无砖墙切换（推荐）：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226f>
-- 直接进入骨架：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226f&mode=skeleton>
-- 直接进入无砖墙：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226f&mode=nobrick>
+- 外观 / 骨架 / 无砖墙切换（推荐）：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226g>
+- 直接进入骨架：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226g&mode=skeleton>
+- 直接进入无砖墙：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261226g&mode=nobrick>
 - 手机扫码打开：`qr.png`（外观）、`qr-skeleton.png`（骨架）、`qr-nobrick.png`（无砖墙）
 
 GitHub Pages 提供 HTTPS。Android Chrome 和 iPhone Safari 都可以直接打开，不需要安装 App。页面右上角可以在「外观 / 骨架 / 无砖墙」之间切换。
 
 ## 手机查看与 AR
 
-- 普通查看：页面用 WebGL 加载 `model-20261226f.glb`，Android / iOS 浏览器均可用；竖屏时建筑较长，可横屏或双指放大。
-- Android AR：`webxr` / Google Scene Viewer，使用 `model-20261226f.glb`。
-- iPhone AR：AR Quick Look，使用 `model-20261226f.usdz`；iPhone 点击页面里的 AR 按钮即可放入实景。
+- 普通查看：页面用 WebGL 加载 `model-20261226g.glb`，Android / iOS 浏览器均可用；竖屏时建筑较长，可横屏或双指放大。
+- Android AR：`webxr` / Google Scene Viewer，使用 `model-20261226g.glb`。
+- iPhone AR：AR Quick Look，使用 `model-20261226g.usdz`；iPhone 点击页面里的 AR 按钮即可放入实景。
 - 三个模式各自都有对应的 USDZ，用于 iPhone AR：
-  - 外观：`model-20261226f.glb` / `model-20261226f.usdz`
-  - 骨架：`model-skeleton-20261226f.glb` / `model-skeleton-20261226f.usdz`
-  - 无砖墙：`model-nobrick-20261226f.glb` / `model-nobrick-20261226f.usdz`
+  - 外观：`model-20261226g.glb` / `model-20261226g.usdz`
+  - 骨架：`model-skeleton-20261226g.glb` / `model-skeleton-20261226g.usdz`
+  - 无砖墙：`model-nobrick-20261226g.glb` / `model-nobrick-20261226g.usdz`
 
 AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为 HTTPS；本页已使用 HTTPS。
 
@@ -38,7 +38,7 @@ AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为
 - 底部收口板以下的外观面为 100 mm 小瓷砖：四角蓝色带宽 300，其余中间全部白色。
 - 16 根 250×300 二次结构柱仍自 `±0.000` 起。
 - A/B轴各11根@4m中心向两侧，端部两格各2m；1/4轴各3根（1.8/5.8/9.8，端部两格各1.8m）；总计28根。
-- 所有竖管在最底埋板Z=-0.15、腰梁埋板Z=3.75处居中留20mm缝，每根分3段。
+- 所有竖管在腰梁中间Z=3.75处居中留20mm缝，每根分2段；最底埋板处不再断开。
 - 横管按竖管间距分段：A/B中间8段4m+两端2m，另保留转角0.51m短段；1/4中间2段4m+两端2.01m（含0.21m悬挑）；共320段横管+40角块。
 - 连接件数量：埋板112块、L形角码112对、M12拉爆448根、M10对穿螺杆224根、铁角码560组、M8钻尾螺丝2240颗。
 - 1/4轴A/B两根承重柱之间均分新增2根/轴二次结构柱，共4根，250×300，与A/B轴二次柱同截面、自±0.000至局部女儿墙顶。
@@ -56,12 +56,12 @@ AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为
 |---|---|
 | `index.html` | 查看器页面（中文界面，含外观/骨架/无砖墙切换和 AR） |
 | `model-viewer.min.js` | 本地打包的 `<model-viewer>`，不依赖外部 CDN |
-| `model-20261226f.glb` | 外观模型（约 16.3 MB，含蓝白瓷砖饰面） |
-| `model-20261226f.usdz` | 外观模型 iPhone AR Quick Look |
-| `model-skeleton-20261226f.glb` | 骨架模型（约 15.1 MB，含砖墙、圈梁、长圆孔、分段横管和角部连接） |
-| `model-skeleton-20261226f.usdz` | 骨架模型 iPhone AR Quick Look |
-| `model-nobrick-20261226f.glb` | 无砖墙模型（约 15.1 MB） |
-| `model-nobrick-20261226f.usdz` | 无砖墙模型 iPhone AR Quick Look |
+| `model-20261226g.glb` | 外观模型（约 16.3 MB，含蓝白瓷砖饰面） |
+| `model-20261226g.usdz` | 外观模型 iPhone AR Quick Look |
+| `model-skeleton-20261226g.glb` | 骨架模型（约 15.1 MB，含砖墙、圈梁、长圆孔、分段横管和角部连接） |
+| `model-skeleton-20261226g.usdz` | 骨架模型 iPhone AR Quick Look |
+| `model-nobrick-20261226g.glb` | 无砖墙模型（约 15.1 MB） |
+| `model-nobrick-20261226g.usdz` | 无砖墙模型 iPhone AR Quick Look |
 | `preview.png` / `preview-skeleton.png` / `preview-nobrick.png` | 加载时显示的海报 |
 | `qr.png` / `qr-skeleton.png` / `qr-nobrick.png` | 手机扫码入口 |
 | `start.sh` | 本地 HTTP 预览脚本 |
