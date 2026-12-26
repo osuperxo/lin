@@ -168,9 +168,9 @@
 <body>
   <model-viewer
     id="viewer"
-    src="model-20261226g.glb?v=20261226g"
-    ios-src="model-20261226g.usdz?v=20261226g"
-    poster="preview.png?v=20261226g"
+    src="model-20261226h.glb?v=20261226h"
+    ios-src="model-20261226h.usdz?v=20261226h"
+    poster="preview.png?v=20261226h"
     alt="110kV GIS配电装置楼外墙深化三维模型，含12.97米下延承重柱与砖墙"
     camera-controls
     camera-orbit="30deg 70deg 100%"
@@ -212,23 +212,23 @@
     (function () {
       var modes = {
         full: {
-          src: 'model-20261226g.glb?v=20261226g',
-          usdz: 'model-20261226g.usdz?v=20261226g',
-          poster: 'preview.png?v=20261226g',
+          src: 'model-20261226h.glb?v=20261226h',
+          usdz: 'model-20261226h.usdz?v=20261226h',
+          poster: 'preview.png?v=20261226h',
           desc: '完整外观 · 12.97m 下延 · 蓝白瓷砖',
           alt: '110kV GIS配电装置楼外墙深化三维模型，含12.97米下延承重柱、砖墙、蓝白瓷砖与女儿墙'
         },
         skeleton: {
-          src: 'model-skeleton-20261226g.glb?v=20261226g',
-          usdz: 'model-skeleton-20261226g.usdz?v=20261226g',
-          poster: 'preview-skeleton.png?v=20261226g',
+          src: 'model-skeleton-20261226h.glb?v=20261226h',
+          usdz: 'model-skeleton-20261226h.usdz?v=20261226h',
+          poster: 'preview-skeleton.png?v=20261226h',
           desc: '整体骨架 · 隐藏彩钢瓦、收口、瓷砖 · 12.97m下延',
           alt: '110kV GIS配电装置楼整体骨架三维模型，含12.97米下延砖墙、承重柱与屋面圈梁'
         },
         nobrick: {
-          src: 'model-nobrick-20261226g.glb?v=20261226g',
-          usdz: 'model-nobrick-20261226g.usdz?v=20261226g',
-          poster: 'preview-nobrick.png?v=20261226g',
+          src: 'model-nobrick-20261226h.glb?v=20261226h',
+          usdz: 'model-nobrick-20261226h.usdz?v=20261226h',
+          poster: 'preview-nobrick.png?v=20261226h',
           desc: '无砖骨架 · 隐藏砖墙、彩钢瓦、收口、瓷砖 · 8柱下延',
           alt: '110kV GIS配电装置楼无砖墙骨架三维模型，8根承重柱下延至绝对标高0.000'
         }
@@ -268,7 +268,7 @@
       viewer.addEventListener('error', function () {
         var tip = document.getElementById('http-tip');
         tip.hidden = false;
-        tip.textContent = '模型加载失败：请确认页面与 model-20261226g.glb / model-skeleton-20261226g.glb 在同一目录，并通过 HTTPS 或本地服务器访问。';
+        tip.textContent = '模型加载失败：请确认页面与 model-20261226h.glb / model-skeleton-20261226h.glb 在同一目录，并通过 HTTPS 或本地服务器访问。';
       });
 
       var requestedMode = new URLSearchParams(window.location.search).get('mode');
