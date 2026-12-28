@@ -10,30 +10,30 @@
 
 ## 直接打开
 
-- 外观 / 骨架 / 无砖墙切换（推荐）：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261228b>
-- 直接进入骨架：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261228b&mode=skeleton>
-- 直接进入无砖墙：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261228b&mode=nobrick>
+- 外观 / 骨架 / 无砖墙切换（推荐）：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261228c>
+- 直接进入骨架：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261228c&mode=skeleton>
+- 直接进入无砖墙：<https://osuperxo.github.io/lin/shenhuatu-3d/?v=20261228c&mode=nobrick>
 - 手机扫码打开：`qr.png`（外观）、`qr-skeleton.png`（骨架）、`qr-nobrick.png`（无砖墙）
 
 GitHub Pages 提供 HTTPS。Android Chrome 和 iPhone Safari 都可以直接打开，不需要安装 App。页面右上角可以在「外观 / 骨架 / 无砖墙」之间切换。
 
 ## 手机查看与 AR
 
-- 普通查看：页面用 WebGL 加载 `model-20261228b.glb`，Android / iOS 浏览器均可用；竖屏时建筑较长，可横屏或双指放大。
-- Android AR：`webxr` / Google Scene Viewer，使用 `model-20261228b.glb`。
-- iPhone AR：AR Quick Look，使用 `model-20261228b.usdz`；iPhone 点击页面里的 AR 按钮即可放入实景。
+- 普通查看：页面用 WebGL 加载 `model-20261228c.glb`，Android / iOS 浏览器均可用；竖屏时建筑较长，可横屏或双指放大。
+- Android AR：`webxr` / Google Scene Viewer，使用 `model-20261228c.glb`。
+- iPhone AR：AR Quick Look，使用 `model-20261228c.usdz`；iPhone 点击页面里的 AR 按钮即可放入实景。
 - 三个模式各自都有对应的 USDZ，用于 iPhone AR：
-  - 外观：`model-20261228b.glb` / `model-20261228b.usdz`
-  - 骨架：`model-skeleton-20261228b.glb` / `model-skeleton-20261228b.usdz`
-  - 无砖墙：`model-nobrick-20261228b.glb` / `model-nobrick-20261228b.usdz`
+  - 外观：`model-20261228c.glb` / `model-20261228c.usdz`
+  - 骨架：`model-skeleton-20261228c.glb` / `model-skeleton-20261228c.usdz`
+  - 无砖墙：`model-nobrick-20261228c.glb` / `model-nobrick-20261228c.usdz`
 
 AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为 HTTPS；本页已使用 HTTPS。
 
-## 门洞与卷闸门（20261228a 新增，20261228b 收口板齐平）
+## 门洞与卷闸门（20261228a 新增，20261228b 收口板齐平，20261228c 镜像对换）
 
-- 1 轴：宽 3000 × 高 4200 卷闸门（紫色帘片）位于 A 轴侧 y=0.84~3.84；1000 × 2200 门洞（白色内衬）位于 y=5.80~6.80。
-- 4 轴：1000 × 2200 门洞（白色内衬）位于 y=0.80~1.80。
-- 门底均为 ±0.000；卷闸门与门洞位置已作镜像对换。
+- 1 轴：宽 3000 × 高 4200 卷闸门（紫色帘片）位于 B 轴侧 y=7.76~10.76；1000 × 2200 门洞（白色内衬）位于 y=4.80~5.80。
+- 4 轴：1000 × 2200 门洞（白色内衬）位于 y=9.80~10.80。
+- 门底均为 ±0.000；20261228c 已将卷闸门与门洞整体镜像对换到上述位置。
 - 门洞 / 卷闸门范围内所有实体构件（砖墙、彩钢瓦、腰梁、竖骨、横管、埋板、L码、螺丝等）均已切穿。
 - 门洞及卷闸门门面与彩钢瓦外表面齐平；洞口上口和左右两侧采用 80 mm 收口板包边，收口板外表面同样与门面、彩钢瓦齐平（20261228b）。
 
@@ -67,12 +67,12 @@ AR 需要手机浏览器支持（Android ARCore / iOS ARKit），并且页面为
 |---|---|
 | `index.html` | 查看器页面（中文界面，含外观/骨架/无砖墙切换和 AR） |
 | `model-viewer.min.js` | 本地打包的 `<model-viewer>`，不依赖外部 CDN |
-| `model-20261228b.glb` | 外观模型（约 9.5 MB，含蓝白瓷砖饰面、卷闸门、门洞与 80 mm 收口板） |
-| `model-20261228b.usdz` | 外观模型 iPhone AR Quick Look（约 5.6 MB） |
-| `model-skeleton-20261228b.glb` | 骨架模型（约 9.1 MB，含砖墙、圈梁、长圆孔、分段横管、顶部横管圈和角部连接） |
-| `model-skeleton-20261228b.usdz` | 骨架模型 iPhone AR Quick Look（约 5.4 MB） |
-| `model-nobrick-20261228b.glb` | 无砖墙模型（约 9.1 MB） |
-| `model-nobrick-20261228b.usdz` | 无砖墙模型 iPhone AR Quick Look（约 5.4 MB） |
+| `model-20261228c.glb` | 外观模型（约 12.1 MB，含蓝白瓷砖饰面、卷闸门、门洞与 80 mm 收口板） |
+| `model-20261228c.usdz` | 外观模型 iPhone AR Quick Look（约 7.5 MB） |
+| `model-skeleton-20261228c.glb` | 骨架模型（约 9.1 MB，含砖墙、圈梁、长圆孔、分段横管、顶部横管圈和角部连接） |
+| `model-skeleton-20261228c.usdz` | 骨架模型 iPhone AR Quick Look（约 5.3 MB） |
+| `model-nobrick-20261228c.glb` | 无砖墙模型（约 9.1 MB） |
+| `model-nobrick-20261228c.usdz` | 无砖墙模型 iPhone AR Quick Look（约 5.3 MB） |
 | `preview.png` / `preview-skeleton.png` / `preview-nobrick.png` | 加载时显示的海报 |
 | `qr.png` / `qr-skeleton.png` / `qr-nobrick.png` | 手机扫码入口 |
 | `start.sh` | 本地 HTTP 预览脚本 |
