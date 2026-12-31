@@ -750,13 +750,13 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 
   <div class="card" id="dd-input-area" style="display:none">
     <div class="card-title">记录</div>
-    <div class="row">
+    <div class="row" id="dd-pick-hours-row">
       <select id="dd-worker-select-hours" onchange="syncWorkTypeSelect('dd-worker-select-hours','dd-worker-select-worktype')" style="display:none"></select>
       <select id="dd-worker-select-worktype" style="display:none"></select>
       <input type="text" id="dd-hours-input" style="display:none" inputmode="decimal">
       <button class="btn-sm" onclick="openRecordPicker('dd')" style="flex:1;background:#f59e0b;color:#fff;padding:14px;font-size:16px">⏱ 记工时</button>
     </div>
-    <div class="row adv-row">
+    <div class="row adv-row" id="dd-adv-row">
       <select id="dd-worker-select-adv"></select>
       <input type="text" id="dd-adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddAdvance()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
@@ -767,7 +767,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <button type="button" class="pay-chip" onclick="pickPayMethod('dd-adv-method-row', this)">现金</button>
       <button type="button" class="pay-chip" onclick="pickPayMethod('dd-adv-method-row', this)">支付宝</button>
     </div>
-    <div class="row income-row">
+    <div class="row income-row" id="dd-income-row">
       <input type="text" id="dd-income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
     </div>
@@ -4343,6 +4343,25 @@ function toggleDayDetailMode() {
   renderDayDetail();
 }
 
+// 日期详情页：按入口来源（借支统计 / 进度款统计）调整记录区的显示
+function applyDDEntryLayout() {
+  var fromAdvance = (ddBackPage === 'stat-advance');
+  var fromIncome = (ddBackPage === 'stat-income');
+  var hoursRow = document.getElementById('dd-pick-hours-row');
+  var advRow = document.getElementById('dd-adv-row');
+  var advMethod = document.getElementById('dd-adv-method-row');
+  var incRow = document.getElementById('dd-income-row');
+  var incMethod = document.getElementById('dd-income-method-row');
+  // 借支/进度款界面：不显示「记工时」
+  if (hoursRow) hoursRow.style.display = (fromAdvance || fromIncome) ? 'none' : '';
+  // 进度款界面：不显示「记借支」
+  if (advRow) advRow.style.display = fromIncome ? 'none' : '';
+  if (advMethod) advMethod.style.display = fromIncome ? 'none' : '';
+  // 借支界面：不显示「记收入」
+  if (incRow) incRow.style.display = fromAdvance ? 'none' : '';
+  if (incMethod) incMethod.style.display = fromAdvance ? 'none' : '';
+}
+
 function renderDayDetail() {
   if (!ddDate) return;
   var box = document.getElementById('dd-day-list');
@@ -4366,7 +4385,9 @@ function renderDayDetail() {
       var fromAdvance = (ddBackPage === 'stat-advance');
       var fromIncome = (ddBackPage === 'stat-income');
 
-      var items = rec.items || [];
+      applyDDEntryLayout();
+
+      var items = fromIncome ? [] : (rec.items || []);
       for (var j = 0; j < items.length; j++) {
         var it = items[j];
         var w = wmap[it.workerId];
@@ -4376,7 +4397,12 @@ function renderDayDetail() {
         // 记录模式下工时/借支可点击修改（与今日明细一致）
         var hoursHtml, advHtml;
         if (showDetail) {
-          hoursHtml = '<span class="rval" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'hours\',\'dd\')" style="cursor:pointer">' + (it.hours > 0 ? num(it.hours) + '小时' : '＋记工时') + '</span>';
+          // 借支界面：工时只读（不提供修改工时选项）
+          if (fromAdvance) {
+            hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
+          } else {
+            hoursHtml = '<span class="rval" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'hours\',\'dd\')" style="cursor:pointer">' + (it.hours > 0 ? num(it.hours) + '小时' : '＋记工时') + '</span>';
+          }
           advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\',\'dd\')" style="cursor:pointer">' + (it.advance ? '借' + num(it.advance) + (advanceMethodText(it) ? '·' + advanceMethodText(it) : '') : '＋借支') + '</span>';
         } else {
           hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
@@ -4404,7 +4430,7 @@ function renderDayDetail() {
         html += '<div class="sum-bar green-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>';
       }
 
-      if (rec.progressIncome && (showDetail || !fromAdvance)) {
+      if (rec.progressIncome && !fromAdvance) {
         html += '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
           '<span class="rname grow">进度款收入</span>' +
           '<span class="rval">+' + num(rec.progressIncome) + ' 元' + (incomeMethodText(rec) ? ' · ' + incomeMethodText(rec) : '') + '</span>' +
