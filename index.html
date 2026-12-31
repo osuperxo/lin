@@ -4377,11 +4377,14 @@ function renderDayDetail() {
           advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\',\'dd\')" style="cursor:pointer">' + (it.advance ? '借' + num(it.advance) + (advanceMethodText(it) ? '·' + advanceMethodText(it) : '') : '＋借支') + '</span>';
         } else {
           hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
-          advHtml = '';
+          // 查看模式也显示借支金额与转账方式（只读，不需要切到记录模式）
+          advHtml = (num(it.advance) > 0)
+            ? '<span class="radv">借' + num(it.advance) + (advanceMethodText(it) ? '·' + advanceMethodText(it) : '') + '</span>'
+            : '';
         }
-        // 查看模式下，有借支的工人：名字与工时之间居中显示绿点（与今日明细一致）
-        var hasRmb = (!showDetail && num(it.advance) > 0);
-        var rmbTag = hasRmb ? '<span class="rmb" data-m="' + escapeHtml(advanceMethodText(it) || '') + '" title="有借支' + (advanceMethodText(it) ? '（' + advanceMethodText(it) + '）' : '') + '"></span>' : '';
+        // 查看模式已直接显示借支金额，不再用绿点（避免挤占名字空间）
+        var hasRmb = false;
+        var rmbTag = '';
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname' + (hasRmb ? '' : ' grow') + '">' + escapeHtml(wname) + '</span>' +
           rmbTag +
@@ -4390,15 +4393,15 @@ function renderDayDetail() {
           '</div>';
       }
 
-      if (showDetail && advSum > 0) {
+      if (advSum > 0) {
         html += '<div class="sum-bar green-bg" style="grid-column:1 / -1"><span>借支合计 <b>' + num(advSum) + '</b></span></div>';
       }
 
-      if (showDetail && rec.progressIncome) {
+      if (rec.progressIncome) {
         html += '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
           '<span class="rname grow">进度款收入</span>' +
           '<span class="rval">+' + num(rec.progressIncome) + ' 元' + (incomeMethodText(rec) ? ' · ' + incomeMethodText(rec) : '') + '</span>' +
-          '<button class="del-x" onclick="ddDeleteIncome(\'' + rec.id + '\')">×</button>' +
+          (showDetail ? '<button class="del-x" onclick="ddDeleteIncome(\'' + rec.id + '\')">×</button>' : '<span style="width:16px"></span>') +
           '</div>';
       }
 
