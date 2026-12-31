@@ -100,6 +100,16 @@ input[type=text],input[type=number],input[type=date],select{
 input:focus,select:focus{border-color:#2563eb;background:var(--card)}
 .row{display:flex;gap:10px;margin-bottom:10px}
 .row>*{flex:1;min-width:0}
+/* 转账方式选择 */
+.pay-row{display:flex;gap:8px;margin:-4px 0 10px}
+.pay-chip{
+  flex:1;padding:7px 0;border-radius:9px;border:1px solid var(--border);
+  background:var(--card);color:var(--text-2);font-size:12px;font-family:inherit;
+  cursor:pointer;white-space:nowrap;line-height:1.2;
+}
+.pay-chip.active{font-weight:600}
+.pay-row.adv .pay-chip.active{background:#16a34a;border-color:#16a34a;color:#fff}
+.pay-row.income .pay-chip.active{background:#dc2626;border-color:#dc2626;color:#fff}
 
 .btn-sm{
   padding:9px 14px;border-radius:10px;font-size:14px;font-family:inherit;cursor:pointer;
@@ -520,6 +530,10 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   width:7px;height:7px;border-radius:50%;
   background:#16a34a;
 }
+.rec-line .rmb[data-m]:not([data-m=""])::after{
+  content:attr(data-m);font-size:10px;color:#16a34a;margin-left:3px;
+  line-height:1;white-space:nowrap;
+}
 /* 高亮项（工时 4 小时 / 8 小时）：黄色背景 */
 .picker-item.hl{
   margin:0 14px;border-radius:8px;
@@ -652,11 +666,24 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <input type="text" id="adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="addAdvanceRecord()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
     </div>
+    <div class="pay-row adv" id="adv-method-row">
+      <button type="button" class="pay-chip active" onclick="pickPayMethod('adv-method-row', this)">微信</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('adv-method-row', this)">银行卡</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('adv-method-row', this)">现金</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('adv-method-row', this)">支付宝</button>
+    </div>
 
     <div class="row">
       <input type="text" id="income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="addIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
     </div>
+    <div class="pay-row income" id="income-method-row">
+      <button type="button" class="pay-chip active" onclick="pickPayMethod('income-method-row', this)">微信</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('income-method-row', this)">银行卡</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('income-method-row', this)">现金</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('income-method-row', this)">支付宝</button>
+    </div>
+
   </div>
 </div>
 
@@ -729,10 +756,23 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <input type="text" id="dd-adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddAdvance()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
     </div>
+    <div class="pay-row adv" id="dd-adv-method-row">
+      <button type="button" class="pay-chip active" onclick="pickPayMethod('dd-adv-method-row', this)">微信</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('dd-adv-method-row', this)">银行卡</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('dd-adv-method-row', this)">现金</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('dd-adv-method-row', this)">支付宝</button>
+    </div>
     <div class="row">
       <input type="text" id="dd-income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
     </div>
+    <div class="pay-row income" id="dd-income-method-row">
+      <button type="button" class="pay-chip active" onclick="pickPayMethod('dd-income-method-row', this)">微信</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('dd-income-method-row', this)">银行卡</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('dd-income-method-row', this)">现金</button>
+      <button type="button" class="pay-chip" onclick="pickPayMethod('dd-income-method-row', this)">支付宝</button>
+    </div>
+
   </div>
 </div>
 
@@ -860,7 +900,47 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <button class="btn-sm gray" onclick="settingsExport()" style="padding:12px">📦 备份</button>
       <button class="btn-sm gray" onclick="settingsImport()" style="padding:12px">📥 恢复</button>
       <button class="btn-sm gray" onclick="settingsSnapshot()" style="padding:12px">⏪ 从最近快照恢复</button>
+      <button class="btn-sm gray" id="settings-pro-btn" onclick="settingsOpenPro()" style="padding:12px;display:none">🔓 解锁多账本（¥9.9）</button>
       <button class="btn-sm gray" onclick="closeSettingsMenu()" style="padding:12px">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 解锁多账本（APK 内购 · 离线激活码） ==================== -->
+<div class="modal-bg" id="paywall-modal">
+  <div class="modal">
+    <h3>解锁多账本</h3>
+    <div style="text-align:center;margin-bottom:10px">
+      <div style="font-size:26px;font-weight:800;color:#dc2626">¥9.9<span style="font-size:13px;color:var(--text-3);font-weight:500"> 一次买断</span></div>
+      <div style="font-size:12px;color:var(--text-3);margin-top:4px">免费版仅可使用 1 个账本</div>
+    </div>
+    <div style="font-size:13px;line-height:1.9;color:var(--text-2);margin-bottom:10px">
+      · 无限账本，自由切换<br>
+      · 一次购买，永久有效（激活码与设备绑定）
+    </div>
+    <div style="background:var(--gray-bg);border-radius:10px;padding:10px;margin-bottom:10px">
+      <div style="font-size:11px;color:var(--text-3);margin-bottom:4px">设备码（购买时发给卖家换取激活码）</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <b id="paywall-device-code" style="font-size:15px;letter-spacing:1px;flex:1;color:var(--text);word-break:break-all">—</b>
+        <button class="btn-sm gray" onclick="copyDeviceCode()" style="padding:6px 10px;flex:0 0 auto">复制</button>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;background:var(--gray-bg);border-radius:10px;padding:10px;margin-bottom:10px">
+      <div style="flex:1;font-size:12px;color:var(--text-2);line-height:1.5">
+        购买 / 获取激活码请联系：<br>
+        <b style="font-size:14px;color:#2563eb">osuperxo@163.com</b>
+      </div>
+      <button class="btn-sm gray" onclick="copyContactEmail()" style="padding:6px 10px;flex:0 0 auto">复制</button>
+    </div>
+    <div style="margin-bottom:10px">
+      <input type="text" id="paywall-code-input" placeholder="输入激活码" style="width:100%;letter-spacing:1px">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-sm gray" onclick="closePaywall()">关闭</button>
+      <button class="btn-sm blue" onclick="activateProCode()">激活</button>
+    </div>
+    <div style="font-size:11px;color:var(--text-3);margin-top:8px;line-height:1.5">
+      激活码与设备绑定；重装/卸载后若已解锁状态丢失，重新输入同一激活码即可。换手机需重新获取。
     </div>
   </div>
 </div>
@@ -1597,7 +1677,7 @@ function shareScreenshot() {
   });
 }
 
-function downloadBlob(blob, fileName) {
+function downloadBlob(blob, fileName, msg) {
   var url = URL.createObjectURL(blob);
   var a = document.createElement('a');
   a.href = url;
@@ -1606,7 +1686,7 @@ function downloadBlob(blob, fileName) {
   a.click();
   document.body.removeChild(a);
   setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-  toast('截图已保存');
+  toast(msg || '已保存');
 }
 
 function toggleViewMode() {
@@ -1664,6 +1744,134 @@ function go(page) {
 }
 
 /* ==================== 账本列表（名称 + 齿轮菜单） ==================== */
+/* ==================== 多账本内购（离线激活码 · 仅 APK 生效，网页版不限制） ==================== */
+var PRO_PRICE_TEXT = '9.9';
+
+// 是否已解锁多账本：网页版（无 AndroidApp）始终 true；APK 内读原生激活状态
+function isProUnlocked() {
+  try {
+    if (!window.AndroidApp) return true;
+    return !!window.AndroidApp.isActivated();
+  } catch (e) { return true; }
+}
+
+// 免费版可用的账本：最早创建且未归档的那个
+function freeLedgerId(list) {
+  var pick = null;
+  for (var i = 0; i < list.length; i++) {
+    var l = list[i];
+    if (l.archived) continue;
+    if (!pick || (l.createdAt || 0) < (pick.createdAt || 0)) pick = l;
+  }
+  if (!pick) {
+    for (var j = 0; j < list.length; j++) {
+      if (!pick || (list[j].createdAt || 0) < (pick.createdAt || 0)) pick = list[j];
+    }
+  }
+  return pick ? pick.id : null;
+}
+
+function isLedgerLocked(l, list) {
+  if (isProUnlocked()) return false;
+  return l.id !== freeLedgerId(list);
+}
+
+// 检查能否再创建账本；可创建则执行 cb，否则弹支付墙
+function guardLedgerCreate(cb) {
+  if (isProUnlocked()) { cb(); return; }
+  idbGetAll('ledgers').then(function (list) {
+    if (list.length >= 1) { openPaywall(); return; }
+    cb();
+  });
+}
+
+function getDeviceCode() {
+  try {
+    if (window.AndroidApp && window.AndroidApp.getDeviceCode) return String(window.AndroidApp.getDeviceCode());
+  } catch (e) {}
+  return '';
+}
+
+function openPaywall() {
+  if (isProUnlocked()) { toast('多账本已解锁'); return; }
+  var codeEl = document.getElementById('paywall-device-code');
+  if (codeEl) codeEl.textContent = getDeviceCode() || '—';
+  var input = document.getElementById('paywall-code-input');
+  if (input) input.value = '';
+  document.getElementById('paywall-modal').classList.add('show');
+}
+function closePaywall() {
+  document.getElementById('paywall-modal').classList.remove('show');
+}
+function copyContactEmail() {
+  var email = 'osuperxo@163.com';
+  try {
+    if (window.AndroidApp && window.AndroidApp.copyText) {
+      window.AndroidApp.copyText(email);
+      toast('邮箱已复制');
+      return;
+    }
+  } catch (e) {}
+  toast(email);
+}
+
+function copyDeviceCode() {
+  var dc = getDeviceCode();
+  if (!dc) { toast('当前不是 App 版本，无需激活'); return; }
+  try {
+    if (window.AndroidApp && window.AndroidApp.copyText) {
+      window.AndroidApp.copyText(dc);
+      toast('设备码已复制');
+      return;
+    }
+  } catch (e) {}
+  toast(dc);
+}
+function activateProCode() {
+  var input = document.getElementById('paywall-code-input');
+  var code = input ? input.value.trim() : '';
+  if (!code) { toast('请输入激活码'); return; }
+  if (!window.AndroidApp || !window.AndroidApp.activate) { toast('当前版本无需激活'); return; }
+  var ok = false;
+  try { ok = !!window.AndroidApp.activate(code); } catch (e) { ok = false; }
+  if (ok) {
+    closePaywall();
+    toast('解锁成功，多账本已开启');
+    initProUi();
+    renderLedgerList();
+  } else {
+    toast('激活码无效，请核对设备码');
+  }
+}
+function settingsOpenPro() {
+  closeSettingsMenu();
+  openPaywall();
+}
+function initProUi() {
+  if (!window.AndroidApp) return;
+  var btn = document.getElementById('settings-pro-btn');
+  if (btn) {
+    btn.style.display = 'block';
+    btn.textContent = isProUnlocked() ? '✅ 多账本已解锁' : ('🔓 解锁多账本（¥' + PRO_PRICE_TEXT + '）');
+  }
+}
+
+// Android 返回键处理（原生调用）
+window.androidBack = function () {
+  try {
+    var pk = document.getElementById('record-picker-bg');
+    if (pk && pk.classList.contains('show')) { closeRecordPicker(); return true; }
+    var modals = document.querySelectorAll('.modal-bg.show');
+    if (modals.length) {
+      modals[modals.length - 1].classList.remove('show');
+      return true;
+    }
+    var act = document.querySelector('.page.active');
+    if (act && act.id !== 'page-ledgers') { go('ledgers'); return true; }
+  } catch (e) {}
+  return false;
+};
+
 function renderLedgerList() {
   idbGetAll('ledgers').then(function (list) {
     // 兼容老数据：没有 order 的按 createdAt 兜底排序，并补写 order 字段
@@ -1698,12 +1906,16 @@ function renderLedgerList() {
       return;
     }
     var html = '';
+    var proNow = isProUnlocked();
+    var freeId = proNow ? null : freeLedgerId(list);
     for (var j = 0; j < visible.length; j++) {
       var l = visible[j];
       var archivedTag = l.archived ? ' <span style="font-size:11px;color:#9aa3b2;font-weight:400">（已归档）</span>' : '';
-      html += '<div class="ledger-item"' + (l.archived ? ' style="opacity:.65"' : '') + '>' +
+      var locked = !proNow && l.id !== freeId;
+      var lockTag = locked ? ' <span style="font-size:11px;color:#dc2626;font-weight:700">🔒 需解锁</span>' : '';
+      html += '<div class="ledger-item"' + ((l.archived || locked) ? ' style="opacity:' + (locked ? '.55' : '.65') + '"' : '') + '>' +
         '<div class="ledger-main" onclick="enterLedger(\'' + l.id + '\')">' +
-          '<div class="ln">' + escapeHtml(l.name) + archivedTag + '</div>' +
+          '<div class="ln">' + escapeHtml(l.name) + archivedTag + lockTag + '</div>' +
         '</div>' +
         '<button class="ledger-settings" onclick="event.stopPropagation();openLedgerMenu(\'' + l.id + '\')">⚙</button>' +
       '</div>';
@@ -1744,9 +1956,11 @@ function moveLedger(id, dir) {
 }
 
 function openLedgerModal() {
-  document.getElementById('ledger-name-input').value = '';
-  document.getElementById('ledger-modal').classList.add('show');
-  setTimeout(function () { document.getElementById('ledger-name-input').focus(); }, 100);
+  guardLedgerCreate(function () {
+    document.getElementById('ledger-name-input').value = '';
+    document.getElementById('ledger-modal').classList.add('show');
+    setTimeout(function () { document.getElementById('ledger-name-input').focus(); }, 100);
+  });
 }
 function closeLedgerModal() {
   document.getElementById('ledger-modal').classList.remove('show');
@@ -1771,10 +1985,13 @@ function createLedger() {
 
 function enterLedger(id) {
   idbGetAll('ledgers').then(function (list) {
+    var found = null;
     for (var i = 0; i < list.length; i++) {
-      if (list[i].id === id) { currentLedger = list[i]; break; }
+      if (list[i].id === id) { found = list[i]; break; }
     }
-    if (!currentLedger) { toast('账本不存在'); return; }
+    if (!found) { toast('账本不存在'); return; }
+    if (isLedgerLocked(found, list)) { openPaywall(); return; }
+    currentLedger = found;
     // 进入账本时总是查看模式（归档账本也保持只读）
     viewMode = 'view';
     go('main');
@@ -1853,6 +2070,7 @@ function switchLedger(id) {
       if (list[i].id === id) { ledger = list[i]; break; }
     }
     if (!ledger) { toast('账本不存在'); return; }
+    if (isLedgerLocked(ledger, list)) { openPaywall(); return; }
     currentLedger = ledger;
     viewMode = 'view';   // 切换账本时总是查看模式
     closeLedgerSwitch();
@@ -2178,6 +2396,7 @@ function deleteLedger(id) {
 }
 
 function copyLedger(id) {
+  if (!isProUnlocked()) { openPaywall(); return; }
   idbGetAll('ledgers').then(function (list) {
     var ledger = null;
     for (var i = 0; i < list.length; i++) {
@@ -2216,15 +2435,20 @@ function copyLedger(id) {
         for (var k = 0; k < items.length; k++) {
           var oldIt = items[k];
           if (wMap[oldIt.workerId]) {
-            newItems.push({
-              workerId: wMap[oldIt.workerId], hours: oldIt.hours,
-              wage: oldIt.wage, advance: oldIt.advance
-            });
+            var copiedIt = {};
+            for (var ck in oldIt) {
+              if (Object.prototype.hasOwnProperty.call(oldIt, ck)) copiedIt[ck] = oldIt[ck];
+            }
+            copiedIt.workerId = wMap[oldIt.workerId];
+            newItems.push(copiedIt);
           }
         }
         promises.push(idbPut('dayRecords', {
           id: uid(), ledgerId: newLedgerId, date: oldR.date,
-          progressIncome: oldR.progressIncome, items: newItems
+          progressIncome: oldR.progressIncome,
+          incomeMethod: oldR.incomeMethod || '',
+          incomeParts: oldR.incomeParts || [],
+          items: newItems
         }));
       }
 
@@ -3880,6 +4104,41 @@ function getDayRecord(dateStr, callback) {
   });
 }
 
+/* ==================== 转账方式（借支 / 进度款） ==================== */
+var PAY_METHODS = ['微信', '银行卡', '现金', '支付宝'];
+
+function pickPayMethod(rowId, btn) {
+  var row = document.getElementById(rowId);
+  if (!row || !btn) return;
+  var chips = row.querySelectorAll('.pay-chip');
+  for (var i = 0; i < chips.length; i++) chips[i].classList.remove('active');
+  btn.classList.add('active');
+}
+function getPayMethod(rowId) {
+  var row = document.getElementById(rowId);
+  if (!row) return '';
+  var btn = row.querySelector('.pay-chip.active');
+  return btn ? btn.textContent.trim() : '';
+}
+// 借支最近一次的转账方式
+function advanceMethodText(it) {
+  if (!it) return '';
+  if (it.advanceParts && it.advanceParts.length) {
+    var p = it.advanceParts[it.advanceParts.length - 1];
+    if (p && p.method) return p.method;
+  }
+  return it.advanceMethod || '';
+}
+// 进度款最近一次的转账方式
+function incomeMethodText(rec) {
+  if (!rec) return '';
+  if (rec.incomeParts && rec.incomeParts.length) {
+    var p = rec.incomeParts[rec.incomeParts.length - 1];
+    if (p && p.method) return p.method;
+  }
+  return rec.incomeMethod || '';
+}
+
 function renderDayList() {
   updateDateBtn();
   var date = document.getElementById('rec-date').value || todayStr();
@@ -3909,7 +4168,7 @@ function renderDayList() {
         incomeEl.innerHTML =
           '<div class="rec-line income" style="border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
             '<span class="rname grow">进度款收入</span>' +
-            '<span class="rval">+' + inc + ' 元</span>' +
+            '<span class="rval">+' + inc + ' 元' + (incomeMethodText(record) ? ' · ' + incomeMethodText(record) : '') + '</span>' +
             '<button class="del-x" onclick="deleteIncome(\'' + record.id + '\')">×</button>' +
           '</div>';
         incomeEl.style.setProperty('display', 'block', 'important');
@@ -3955,14 +4214,14 @@ function renderDayList() {
         var hoursHtml, advHtml;
         if (showDetail) {
           hoursHtml = '<span class="rval" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'hours\')" style="cursor:pointer">' + (it.hours > 0 ? num(it.hours) + '小时' : '＋记工时') + '</span>';
-          advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\')" style="cursor:pointer">' + (it.advance ? '借' + num(it.advance) : '＋借支') + '</span>';
+          advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\')" style="cursor:pointer">' + (it.advance ? '借' + num(it.advance) + (advanceMethodText(it) ? '·' + advanceMethodText(it) : '') : '＋借支') + '</span>';
         } else {
           hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
           advHtml = '';
         }
         // 查看模式下，有借支的工人：名字与工时之间居中显示人民币表情
         var hasRmb = (!showDetail && num(it.advance) > 0);
-        var rmbTag = hasRmb ? '<span class="rmb" title="有借支"></span>' : '';
+        var rmbTag = hasRmb ? '<span class="rmb" data-m="' + escapeHtml(advanceMethodText(it) || '') + '" title="有借支' + (advanceMethodText(it) ? '（' + advanceMethodText(it) + '）' : '') + '"></span>' : '';
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname' + (hasRmb ? '' : ' grow') + '">' + escapeHtml(wname) + '</span>' +
           rmbTag +
@@ -4110,14 +4369,14 @@ function renderDayDetail() {
         var hoursHtml, advHtml;
         if (showDetail) {
           hoursHtml = '<span class="rval" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'hours\',\'dd\')" style="cursor:pointer">' + (it.hours > 0 ? num(it.hours) + '小时' : '＋记工时') + '</span>';
-          advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\',\'dd\')" style="cursor:pointer">' + (it.advance ? '借' + num(it.advance) : '＋借支') + '</span>';
+          advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\',\'dd\')" style="cursor:pointer">' + (it.advance ? '借' + num(it.advance) + (advanceMethodText(it) ? '·' + advanceMethodText(it) : '') : '＋借支') + '</span>';
         } else {
           hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
           advHtml = '';
         }
         // 查看模式下，有借支的工人：名字与工时之间居中显示绿点（与今日明细一致）
         var hasRmb = (!showDetail && num(it.advance) > 0);
-        var rmbTag = hasRmb ? '<span class="rmb" title="有借支"></span>' : '';
+        var rmbTag = hasRmb ? '<span class="rmb" data-m="' + escapeHtml(advanceMethodText(it) || '') + '" title="有借支' + (advanceMethodText(it) ? '（' + advanceMethodText(it) + '）' : '') + '"></span>' : '';
         html += '<div class="rec-line" style="border-left:3px solid ' + color + ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
           '<span class="rname' + (hasRmb ? '' : ' grow') + '">' + escapeHtml(wname) + '</span>' +
           rmbTag +
@@ -4133,7 +4392,7 @@ function renderDayDetail() {
       if (showDetail && rec.progressIncome) {
         html += '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
           '<span class="rname grow">进度款收入</span>' +
-          '<span class="rval">+' + num(rec.progressIncome) + ' 元</span>' +
+          '<span class="rval">+' + num(rec.progressIncome) + ' 元' + (incomeMethodText(rec) ? ' · ' + incomeMethodText(rec) : '') + '</span>' +
           '<button class="del-x" onclick="ddDeleteIncome(\'' + rec.id + '\')">×</button>' +
           '</div>';
       }
@@ -4210,6 +4469,7 @@ function ddAddAdvance() {
   var adv = Number(document.getElementById('dd-adv-input').value);
   if (!workerId) { toast('请选择工人'); return; }
   if (!adv || adv <= 0) { toast('请输入有效借支金额'); return; }
+  var advMethod = getPayMethod('dd-adv-method-row') || '微信';
 
   idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
     var worker = null;
@@ -4228,25 +4488,28 @@ function ddAddAdvance() {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].advance = num((rec.items[j].advance || 0) + adv);
             rec.items[j].advanceCount = (rec.items[j].advanceCount || 0) + 1;
+            rec.items[j].advanceMethod = advMethod;
+            rec.items[j].advanceParts = rec.items[j].advanceParts || [];
+            rec.items[j].advanceParts.push({ amount: num(adv), method: advMethod });
             rec.items[j].workerName = nameSnapshot;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot });
+        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, advanceMethod: advMethod, advanceParts: [{ amount: num(adv), method: advMethod }], workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('dd-adv-input').value = '';
           renderDayDetail();
-          toast('已记录 ' + worker.name + ' 借支');
+          toast('已记录 ' + worker.name + ' 借支 ' + num(adv) + ' 元（' + advMethod + '）');
         });
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: ddDate, progressIncome: 0,
-          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot }]
+          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, advanceMethod: advMethod, advanceParts: [{ amount: num(adv), method: advMethod }], workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('dd-adv-input').value = '';
           renderDayDetail();
-          toast('已记录 ' + worker.name + ' 借支');
+          toast('已记录 ' + worker.name + ' 借支 ' + num(adv) + ' 元（' + advMethod + '）');
         });
       }
     });
@@ -4257,22 +4520,27 @@ function ddAddIncome() {
   var input = document.getElementById('dd-income-input');
   var val = Number(input.value);
   if (!val || val <= 0) { toast('请输入有效的进度款金额'); return; }
+  var payMethod = getPayMethod('dd-income-method-row') || '微信';
 
   getDayRecord(ddDate, function (rec) {
     if (rec) {
       rec.progressIncome = num((rec.progressIncome || 0) + val);
+      rec.incomeMethod = payMethod;
+      rec.incomeParts = rec.incomeParts || [];
+      rec.incomeParts.push({ amount: num(val), method: payMethod });
       idbPut('dayRecords', rec).then(function () {
         input.value = '';
         renderDayDetail();
-        toast('已记录进度款 +' + num(val) + ' 元');
+        toast('已记录进度款 +' + num(val) + ' 元（' + payMethod + '）');
       });
     } else {
       idbPut('dayRecords', {
-        id: uid(), ledgerId: currentLedger.id, date: ddDate, progressIncome: num(val), items: []
+        id: uid(), ledgerId: currentLedger.id, date: ddDate, progressIncome: num(val),
+        incomeMethod: payMethod, incomeParts: [{ amount: num(val), method: payMethod }], items: []
       }).then(function () {
         input.value = '';
         renderDayDetail();
-        toast('已记录进度款 +' + num(val) + ' 元');
+        toast('已记录进度款 +' + num(val) + ' 元（' + payMethod + '）');
       });
     }
   });
@@ -4284,6 +4552,8 @@ function ddDeleteIncome(recId) {
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === recId) {
         list[i].progressIncome = 0;
+        list[i].incomeMethod = '';
+        list[i].incomeParts = [];
         if (!list[i].items || list[i].items.length === 0) {
           idbDelete('dayRecords', recId).then(function () { renderDayDetail(); toast('已删除'); });
         } else {
@@ -4404,6 +4674,7 @@ function addAdvanceRecord() {
   var adv = Number(document.getElementById('adv-input').value);
   if (!workerId) { toast('请选择工人'); return; }
   if (!adv || adv <= 0) { toast('请输入有效借支金额'); return; }
+  var advMethod = getPayMethod('adv-method-row') || '微信';
 
   idbGetAll('workers', 'ledgerId', currentLedger.id).then(function (workers) {
     var worker = null;
@@ -4424,26 +4695,29 @@ function addAdvanceRecord() {
           if (rec.items[j].workerId === workerId) {
             rec.items[j].advance = num((rec.items[j].advance || 0) + adv);
             rec.items[j].advanceCount = (rec.items[j].advanceCount || 0) + 1;
+            rec.items[j].advanceMethod = advMethod;
+            rec.items[j].advanceParts = rec.items[j].advanceParts || [];
+            rec.items[j].advanceParts.push({ amount: num(adv), method: advMethod });
             rec.items[j].workerName = nameSnapshot;
             found = true;
             break;
           }
         }
-        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot });
+        if (!found) rec.items.push({ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, advanceMethod: advMethod, advanceParts: [{ amount: num(adv), method: advMethod }], workerName: nameSnapshot });
         idbPut('dayRecords', rec).then(function () {
           document.getElementById('adv-input').value = '';
           loadWorkersThenRenderAll();
-          toast('已记录 ' + worker.name + ' 借支');
+          toast('已记录 ' + worker.name + ' 借支 ' + num(adv) + ' 元（' + advMethod + '）');
           done();
         });
       } else {
         idbPut('dayRecords', {
           id: uid(), ledgerId: currentLedger.id, date: date, progressIncome: 0,
-          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, workerName: nameSnapshot }]
+          items: [{ workerId: workerId, hours: 0, wage: 0, advance: num(adv), advanceCount: 1, advanceMethod: advMethod, advanceParts: [{ amount: num(adv), method: advMethod }], workerName: nameSnapshot }]
         }).then(function () {
           document.getElementById('adv-input').value = '';
           loadWorkersThenRenderAll();
-          toast('已记录 ' + worker.name + ' 借支');
+          toast('已记录 ' + worker.name + ' 借支 ' + num(adv) + ' 元（' + advMethod + '）');
           done();
         });
       }
@@ -4457,22 +4731,27 @@ function addIncome() {
   var val = Number(input.value);
   if (!val || val <= 0) { toast('请输入有效的进度款金额'); return; }
   var date = document.getElementById('rec-date').value || todayStr();
+  var payMethod = getPayMethod('income-method-row') || '微信';
 
   getDayRecord(date, function (rec) {
     if (rec) {
       rec.progressIncome = num((rec.progressIncome || 0) + val);
+      rec.incomeMethod = payMethod;
+      rec.incomeParts = rec.incomeParts || [];
+      rec.incomeParts.push({ amount: num(val), method: payMethod });
       idbPut('dayRecords', rec).then(function () {
         input.value = '';
         renderDayList();
-        toast('已记录进度款 +' + num(val) + ' 元');
+        toast('已记录进度款 +' + num(val) + ' 元（' + payMethod + '）');
       });
     } else {
       idbPut('dayRecords', {
-        id: uid(), ledgerId: currentLedger.id, date: date, progressIncome: num(val), items: []
+        id: uid(), ledgerId: currentLedger.id, date: date, progressIncome: num(val),
+        incomeMethod: payMethod, incomeParts: [{ amount: num(val), method: payMethod }], items: []
       }).then(function () {
         input.value = '';
         renderDayList();
-        toast('已记录进度款 +' + num(val) + ' 元');
+        toast('已记录进度款 +' + num(val) + ' 元（' + payMethod + '）');
       });
     }
   });
@@ -4484,6 +4763,8 @@ function deleteIncome(recId) {
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === recId) {
         list[i].progressIncome = 0;
+        list[i].incomeMethod = '';
+        list[i].incomeParts = [];
         if (!list[i].items || list[i].items.length === 0) {
           idbDelete('dayRecords', recId).then(function () { renderDayList(); toast('已删除'); });
         } else {
@@ -4972,7 +5253,7 @@ function renderCalDetail() {
           hoursHtml = '<span class="rval" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'hours\',\'cal\')" style="cursor:pointer">' +
             (it.hours > 0 ? num(it.hours) + '小时' : '＋记工时') + '</span>';
           advHtml = '<span class="radv" onclick="editItemField(\'' + rec.id + '\',\'' + it.workerId + '\',\'advance\',\'cal\')" style="cursor:pointer">' +
-            (it.advance ? '借' + num(it.advance) : '＋借支') + '</span>';
+            (it.advance ? '借' + num(it.advance) + (advanceMethodText(it) ? '·' + advanceMethodText(it) : '') : '＋借支') + '</span>';
         } else {
           hoursHtml = '<span class="rval">' + (it.hours > 0 ? num(it.hours) + '小时' : '') + '</span>';
           advHtml = '';
@@ -4980,7 +5261,7 @@ function renderCalDetail() {
 
         // 查看模式下，有借支的工人名字与工时之间显示绿点
         var hasRmb = (!showDetail && num(it.advance) > 0);
-        var rmbTag = hasRmb ? '<span class="rmb" title="有借支"></span>' : '';
+        var rmbTag = hasRmb ? '<span class="rmb" data-m="' + escapeHtml(advanceMethodText(it) || '') + '" title="有借支' + (advanceMethodText(it) ? '（' + advanceMethodText(it) + '）' : '') + '"></span>' : '';
 
         html += '<div class="rec-line" style="border-left:3px solid ' + color +
           ';background:' + hexToRgba(color, 0.08) + ';padding-left:8px">' +
@@ -5033,7 +5314,7 @@ function renderCalIncome(rec, showDetail) {
   if (inc <= 0) return '';
   return '<div class="rec-line income" style="grid-column:1 / -1;border-left:3px solid #dc2626;background:rgba(220,38,38,.08);padding-left:8px">' +
     '<span class="rname grow">进度款收入</span>' +
-    '<span class="rval">+' + inc + ' 元</span>' +
+    '<span class="rval">+' + inc + ' 元' + (incomeMethodText(rec) ? ' · ' + incomeMethodText(rec) : '') + '</span>' +
     '<button class="del-x" onclick="calDeleteIncome(\'' + rec.id + '\')">×</button>' +
     '</div>';
 }
@@ -5049,6 +5330,8 @@ function calDeleteIncome(recId) {
     }
     if (!rec) { renderCalDetail(); return; }
     rec.progressIncome = 0;
+    rec.incomeMethod = '';
+    rec.incomeParts = [];
     idbPut('dayRecords', rec).then(function () {
       renderCalDetail();
       idbGetAll('dayRecords', 'ledgerId', currentLedger.id).then(function (rs) {
@@ -5239,13 +5522,7 @@ function exportLedgerExcel(ledgerId, ledgerName) {
 
       // 触发下载（.xls 实际是 HTML table，Excel/WPS 均可打开）
       var blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = '账本_' + ledgerName + '_' + todayStr() + '.xls';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      downloadBlob(blob, '账本_' + ledgerName + '_' + todayStr() + '.xls');
       toast('已导出「' + ledgerName + '」Excel');
     });
   });
@@ -5266,13 +5543,7 @@ function exportAllLedgers() {
     };
     var json = JSON.stringify(data, null, 2);
     var blob = new Blob([json], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = '工时本_全部账本_' + todayStr() + '.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    downloadBlob(blob, '工时本_全部账本_' + todayStr() + '.json');
     toast('已导出 ' + ledgers.length + ' 个账本');
   });
 }
@@ -5284,6 +5555,12 @@ function importAllLedgers() {
 function handleImport(evt) {
   var file = evt.target.files[0];
   if (!file) return;
+  if (!isProUnlocked()) {
+    // 免费版只有 1 个账本，导入会创建新账本 → 需解锁
+    openPaywall();
+    evt.target.value = '';
+    return;
+  }
   var reader = new FileReader();
   reader.onload = function (e) {
     try {
@@ -5372,13 +5649,19 @@ function handleImport(evt) {
                   workTypeId: (oldIt.workTypeId && wtIdMap[oldIt.workTypeId]) ? wtIdMap[oldIt.workTypeId] : (oldIt.workTypeId || ''),
                   workTypeName: oldIt.workTypeName || '',
                   workerName: oldIt.workerName || '',
-                  advanceCount: oldIt.advanceCount || 0
+                  advanceCount: oldIt.advanceCount || 0,
+                  advanceMethod: oldIt.advanceMethod || '',
+                  advanceParts: oldIt.advanceParts || [],
+                  rateUsed: oldIt.rateUsed
                 });
               }
             }
             var newR = {
               id: uid(), ledgerId: ledgerIdMap[oldR.ledgerId], date: oldR.date,
-              progressIncome: num(oldR.progressIncome), items: newItems
+              progressIncome: num(oldR.progressIncome),
+              incomeMethod: oldR.incomeMethod || '',
+              incomeParts: oldR.incomeParts || [],
+              items: newItems
             };
             if (newR.progressIncome > 0 || newItems.length > 0) {
               promises.push(idbPut('dayRecords', newR));
@@ -5428,13 +5711,22 @@ function handleImport(evt) {
               if (wMap[oldIt.workerId]) {
                 newItems.push({
                   workerId: wMap[oldIt.workerId],
-                  hours: num(oldIt.hours), wage: num(oldIt.wage), advance: num(oldIt.advance)
+                  hours: num(oldIt.hours), wage: num(oldIt.wage), advance: num(oldIt.advance),
+                  advanceMethod: oldIt.advanceMethod || '',
+                  advanceParts: oldIt.advanceParts || [],
+                  rateUsed: oldIt.rateUsed,
+                  workTypeName: oldIt.workTypeName || '',
+                  workerName: oldIt.workerName || '',
+                  advanceCount: oldIt.advanceCount || 0
                 });
               }
             }
             var newR = {
               id: uid(), ledgerId: newLedgerId, date: oldR.date,
-              progressIncome: num(oldR.progressIncome), items: newItems
+              progressIncome: num(oldR.progressIncome),
+              incomeMethod: oldR.incomeMethod || '',
+              incomeParts: oldR.incomeParts || [],
+              items: newItems
             };
             if (newR.progressIncome > 0 || newItems.length > 0) {
               wPromises.push(idbPut('dayRecords', newR));
@@ -5835,6 +6127,53 @@ function restoreSnapshot() {
     });
   });
 }
+
+/* ==================== Android APK JS 桥接（网页版无 AndroidApp，自动跳过） ==================== */
+(function () {
+  if (!window.AndroidApp) return;
+
+  // 1) 下载改为原生保存
+  window.downloadBlob = function (blob, fileName, msg) {
+    try {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var b64 = String(reader.result).split(',')[1] || '';
+        window.AndroidApp.saveFile(fileName, b64, blob.type || 'application/octet-stream');
+      };
+      reader.readAsDataURL(blob);
+    } catch (e) {}
+  };
+
+  // 2) 系统分享（WebView 没有 navigator.share，用原生分享替代）
+  try {
+    Object.defineProperty(navigator, 'canShare', {
+      value: function () { return true; }, configurable: true
+    });
+  } catch (e) {}
+  try {
+    Object.defineProperty(navigator, 'share', {
+      value: function (opts) {
+        return new Promise(function (resolve, reject) {
+          try {
+            var f = opts && opts.files && opts.files[0];
+            if (!f) { resolve(); return; }
+            var reader = new FileReader();
+            reader.onload = function () {
+              var b64 = String(reader.result).split(',')[1] || '';
+              window.AndroidApp.shareFile(f.name || 'share.png', b64, f.type || 'image/png');
+              resolve();
+            };
+            reader.onerror = function () { reject(new Error('read failed')); };
+            reader.readAsDataURL(f);
+          } catch (e) { reject(e); }
+        });
+      }, configurable: true
+    });
+  } catch (e) {}
+
+  // 3) 初始化设置菜单里的解锁入口
+  try { initProUi(); } catch (e) {}
+})();
 
 /* ==================== 启动 ==================== */
 initTheme();
