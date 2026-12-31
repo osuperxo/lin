@@ -108,6 +108,11 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
   cursor:pointer;white-space:nowrap;line-height:1.2;
 }
 .pay-chip.active{font-weight:600}
+/* 借支：绿色框；收入：红色框 */
+.row.adv-row input, .row.adv-row select{border-color:rgba(22,163,74,.55)}
+.row.income-row input{border-color:rgba(220,38,38,.55)}
+.pay-row.adv .pay-chip{border-color:rgba(22,163,74,.5);color:#15803d}
+.pay-row.income .pay-chip{border-color:rgba(220,38,38,.5);color:#b91c1c}
 .pay-row.adv .pay-chip.active{background:#16a34a;border-color:#16a34a;color:#fff}
 .pay-row.income .pay-chip.active{background:#dc2626;border-color:#dc2626;color:#fff}
 
@@ -661,7 +666,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <button class="btn-sm" onclick="openRecordPicker()" style="flex:1;background:#f59e0b;color:#fff;padding:14px;font-size:16px">⏱ 记工时</button>
     </div>
 
-    <div class="row">
+    <div class="row adv-row">
       <select id="worker-select-adv"></select>
       <input type="text" id="adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="addAdvanceRecord()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
@@ -673,7 +678,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <button type="button" class="pay-chip" onclick="pickPayMethod('adv-method-row', this)">支付宝</button>
     </div>
 
-    <div class="row">
+    <div class="row income-row">
       <input type="text" id="income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="addIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
     </div>
@@ -751,7 +756,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <input type="text" id="dd-hours-input" style="display:none" inputmode="decimal">
       <button class="btn-sm" onclick="openRecordPicker('dd')" style="flex:1;background:#f59e0b;color:#fff;padding:14px;font-size:16px">⏱ 记工时</button>
     </div>
-    <div class="row">
+    <div class="row adv-row">
       <select id="dd-worker-select-adv"></select>
       <input type="text" id="dd-adv-input" placeholder="借支金额" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddAdvance()" style="flex:0 0 auto;background:#16a34a;color:#fff">记借支</button>
@@ -762,7 +767,7 @@ input:focus,select:focus{border-color:#2563eb;background:var(--card)}
       <button type="button" class="pay-chip" onclick="pickPayMethod('dd-adv-method-row', this)">现金</button>
       <button type="button" class="pay-chip" onclick="pickPayMethod('dd-adv-method-row', this)">支付宝</button>
     </div>
-    <div class="row">
+    <div class="row income-row">
       <input type="text" id="dd-income-input" placeholder="进度款收入" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
       <button class="btn-sm" onclick="ddAddIncome()" style="flex:0 0 auto;background:#dc2626;color:#fff">记收入</button>
     </div>
